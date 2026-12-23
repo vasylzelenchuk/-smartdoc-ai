@@ -18,7 +18,7 @@
 - **Primary branch:** `main`
 - **Tracking branch:** `origin/main`
 - **Repository starting point (as reported):** one `Initial commit` containing `README.md`.
-- **Current state (2026-12-23):** Phases 1–2 implemented (skeleton; document upload, storage, list; 39 passing tests). See section 14.
+- **Current state (2026-12-23):** Phases 1–3 implemented (skeleton; document intake; text + rule-based field extraction and validation; 93 passing tests). See section 14.
 
 ## 2. Target role and portfolio strategy
 
@@ -262,12 +262,12 @@ Do not overwrite an existing `README.md` until its current contents have been re
 - [x] Display uploaded documents and statuses.
 
 ### Phase 3 — Extraction and validation
-- [ ] Extract text from supported PDFs.
-- [ ] Add OCR only for scanned documents if needed.
-- [ ] Define a typed invoice data schema.
-- [ ] Implement extraction behind a provider-neutral interface.
-- [ ] Add deterministic validation rules and tests.
-- [ ] Handle low-confidence or failed extraction explicitly.
+- [x] Extract text from supported PDFs.
+- [ ] Add OCR only for scanned documents if needed. (Deferred: such documents go to Needs Review.)
+- [x] Define a typed invoice data schema.
+- [x] Implement extraction behind a provider-neutral interface (rule-based implementation; LLM adapter not yet).
+- [x] Add deterministic validation rules and tests.
+- [x] Handle low-confidence or failed extraction explicitly.
 
 ### Phase 4 — Human review and workflow
 - [ ] Build the review screen.
@@ -350,8 +350,11 @@ If `git push` requests authentication, use a supported secure GitHub authenticat
 - Phase 1 skeleton exists: `app/main.py` (FastAPI, `/health`, `/` start page, `/docs` outside production), `app/config.py` (settings), `app/templates/`, `tests/` (4 tests, all passing), `pyproject.toml`, `.env.example`, `.gitignore`, `CHANGELOG.md`.
 - Phase 2 (document intake) exists: `app/storage.py` (content-based type detection, size/empty/extension checks, generated filenames, atomic write), `app/services.py` (intake, SHA-256 duplicate rejection), `app/models.py` (`Document`, `DocumentStatus`, UTC timestamps), `app/db.py` (SQLite/SQLAlchemy, schema via `create_all`), `app/routers/documents.py` (JSON API), `app/routers/web.py` + `index.html` (upload form, document list).
 - Checks run: `pytest` (39 passed), `ruff check`, `ruff format --check` (clean); manual smoke test on a separate server instance: API upload 201, duplicate 409, fake PDF 422, form error 400, inline file view, list page.
-- Known limitation: no Alembic migrations yet; schema changes currently require deleting `data/smartdoc.db`.
-- Not implemented yet: text extraction, field extraction, validation rules, review screen, status transitions, audit history, dashboard, AI provider, Docker/deployment.
+- Phase 3 (extraction and validation) exists: `app/pdf_text.py` (pypdf), `app/invoice.py` (typed schema), `app/extractors.py` (`InvoiceExtractor` protocol, `RuleBasedExtractor`), `app/validation.py` (deterministic rules, error/warning issues), `app/processing.py` (pipeline, runs synchronously on upload; re-run allowed unless approved/rejected), detail page `document.html`, Alembic migrations in `migrations/` (applied on startup; Phase 2 DBs are stamped then upgraded), synthetic samples in `samples/` + `scripts/make_samples.py`.
+- Statuses now include `ready_for_review` (no errors, still needs human approval) in addition to `needs_review`.
+- Checks run (Phase 3): `pytest` (93 passed), `ruff check`, `ruff format --check` (clean); manual smoke test on a separate instance: all 4 samples via web form reach the expected status; owner's dev DB migrated to revision 0002.
+- Decision: no LLM provider yet. Extraction is fully local; an LLM extractor needs the owner's choice of provider, an API key, and a decision on what data may be sent externally.
+- Not implemented yet: review screen with corrections, approve/reject transitions, audit history, dashboard, OCR, LLM extractor, Docker/deployment.
 
 ### Still unknown
 - The employer's exact internal processes, systems, or data requirements.
@@ -361,7 +364,7 @@ If `git push` requests authentication, use a supported secure GitHub authenticat
 
 ## 15. Immediate next actions
 
-1. Phase 3: text extraction from PDFs, typed invoice schema, deterministic validation rules; extraction behind a provider-neutral interface.
+1. Phase 4: review screen — edit extracted values (re-validated on save), approve/reject with reason, validated status transitions, audit history.
 2. Implement one complete vertical slice: sample invoice upload → extraction → validation → human review → status update.
 3. Add tests and document the result.
 4. Keep this file accurate as the project evolves.

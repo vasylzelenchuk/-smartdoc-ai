@@ -6,7 +6,8 @@ from fastapi.responses import FileResponse
 from app.config import SettingsDep
 from app.db import SessionDep
 from app.models import Document
-from app.schemas import DocumentOut
+from app.processing import ProcessingNotAllowedError, process_document
+from app.schemas import DocumentDetailOut, DocumentOut
 from app.services import DuplicateDocumentError, intake_document, list_documents
 from app.storage import UploadError
 
@@ -20,9 +21,9 @@ def _get_or_404(session: SessionDep, document_id: int) -> Document:
     return document
 
 
-@router.post("", response_model=DocumentOut, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=DocumentDetailOut, status_code=status.HTTP_201_CREATED)
 def upload_document(file: UploadFile, session: SessionDep, settings: SettingsDep) -> Document:
-    """Upload a PDF, PNG or JPEG document."""
+    """Upload a PDF, PNG or JPEG document; it is processed immediately."""
     try:
         return intake_document(file, session, settings)
     except DuplicateDocumentError as exc:
@@ -37,9 +38,20 @@ def get_documents(session: SessionDep) -> list[Document]:
     return list_documents(session)
 
 
-@router.get("/{document_id}", response_model=DocumentOut)
+@router.get("/{document_id}", response_model=DocumentDetailOut)
 def get_document(document_id: int, session: SessionDep) -> Document:
+    """Document metadata with extracted fields and validation issues."""
     return _get_or_404(session, document_id)
+
+
+@router.post("/{document_id}/process", response_model=DocumentDetailOut)
+def reprocess_document(document_id: int, session: SessionDep, settings: SettingsDep) -> Document:
+    """Run extraction and validation again (not allowed for approved/rejected documents)."""
+    document = _get_or_404(session, document_id)
+    try:
+        return process_document(document, session, settings.upload_dir)
+    except ProcessingNotAllowedError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
 
 
 @router.get("/{document_id}/file")

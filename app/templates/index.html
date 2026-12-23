@@ -3,7 +3,6 @@
 <section class="card">
   <h2 style="margin-top:0">Upload a document</h2>
   {% if error %}<div class="notice err" role="alert">{{ error }}</div>{% endif %}
-  {% if uploaded_id %}<div class="notice ok" role="status">Document #{{ uploaded_id }} uploaded.</div>{% endif %}
   <form class="upload" action="/upload" method="post" enctype="multipart/form-data">
     <input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required>
     <button type="submit">Upload</button>
@@ -19,13 +18,13 @@
   </thead>
   <tbody>
     {% for doc in documents %}
-    <tr{% if doc.id == uploaded_id %} class="highlight"{% endif %}>
+    <tr>
       <td>{{ doc.id }}</td>
-      <td><a href="/api/documents/{{ doc.id }}/file" target="_blank" rel="noopener">{{ doc.original_filename }}</a></td>
+      <td><a href="/documents/{{ doc.id }}">{{ doc.original_filename }}</a></td>
       <td>{{ {"application/pdf": "PDF", "image/png": "PNG", "image/jpeg": "JPEG"}.get(doc.content_type, doc.content_type) }}</td>
       <td class="num">{{ "%.1f"|format(doc.size_bytes / 1024) }} KB</td>
       <td>{{ doc.uploaded_at.strftime("%Y-%m-%d %H:%M") }}</td>
-      <td><span class="badge">{{ doc.status.value.replace("_", " ")|capitalize }}</span></td>
+      <td><span class="badge {{ doc.status.value }}">{{ doc.status.value.replace("_", " ")|capitalize }}</span></td>
     </tr>
     {% endfor %}
   </tbody>

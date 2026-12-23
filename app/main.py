@@ -8,7 +8,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app import __version__
 from app.config import SettingsDep, get_settings
-from app.db import Base, make_engine
+from app.db import make_engine, run_migrations
 from app.routers import documents, web
 
 
@@ -19,9 +19,7 @@ def create_app() -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings.upload_dir.mkdir(parents=True, exist_ok=True)
         engine = make_engine(settings.resolved_database_url)
-        # Schema is created directly for the MVP; switch to Alembic migrations
-        # before the schema has to evolve with existing data.
-        Base.metadata.create_all(engine)
+        run_migrations(engine)
         app.state.session_factory = sessionmaker(engine, expire_on_commit=False)
         yield
         engine.dispose()

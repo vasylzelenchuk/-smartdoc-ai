@@ -3,7 +3,7 @@
 import enum
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, Enum, Integer, String, TypeDecorator
+from sqlalchemy import JSON, DateTime, Enum, Integer, String, Text, TypeDecorator
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -12,7 +12,8 @@ from app.db import Base
 class DocumentStatus(enum.StrEnum):
     UPLOADED = "uploaded"
     PROCESSING = "processing"
-    NEEDS_REVIEW = "needs_review"
+    NEEDS_REVIEW = "needs_review"  # validation errors or extraction failed
+    READY_FOR_REVIEW = "ready_for_review"  # no errors; still requires human approval
     APPROVED = "approved"
     REJECTED = "rejected"
 
@@ -57,3 +58,10 @@ class Document(Base):
         Enum(DocumentStatus, native_enum=False, length=32), default=DocumentStatus.UPLOADED
     )
     uploaded_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_utcnow)
+
+    # Processing results (Phase 3). Stored as JSON produced by the pydantic models
+    # in app.invoice / app.validation.
+    extracted_text: Mapped[str | None] = mapped_column(Text, default=None)
+    extraction: Mapped[dict | None] = mapped_column(JSON, default=None)
+    issues: Mapped[list | None] = mapped_column(JSON, default=None)
+    processed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)

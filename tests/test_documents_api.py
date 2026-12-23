@@ -12,7 +12,7 @@ def test_upload_pdf_creates_document(client, data_dir):
     assert body["original_filename"] == "invoice-001.pdf"
     assert body["content_type"] == "application/pdf"  # detected, not taken from the client
     assert body["size_bytes"] == len(PDF_BYTES)
-    assert body["status"] == "uploaded"
+    assert body["status"] == "needs_review"  # synthetic bytes have no text layer
     assert body["uploaded_at"].endswith(("+00:00", "Z"))  # timezone-aware UTC
     stored = list((data_dir / "uploads").iterdir())
     assert len(stored) == 1 and stored[0].read_bytes() == PDF_BYTES

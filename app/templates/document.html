@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ doc.original_filename }} · {{ app_name }}{% endblock %}
+{% block content %}
+<p><a class="back" href="/">← All documents</a></p>
+<h2 style="margin-top:0">#{{ doc.id }} · {{ doc.original_filename }}
+  <span class="badge {{ doc.status.value }}">{{ doc.status.value.replace("_", " ")|capitalize }}</span></h2>
+<p class="muted">
+  Uploaded {{ doc.uploaded_at.strftime("%Y-%m-%d %H:%M") }} UTC
+  {% if doc.processed_at %}· processed {{ doc.processed_at.strftime("%Y-%m-%d %H:%M") }} UTC{% endif %}
+  {% if extraction %}· method <code>{{ extraction.method }}</code>{% endif %}
+</p>
+
+<div class="split">
+  <section>
+    {% if doc.content_type == "application/pdf" %}
+      <iframe class="preview" src="/api/documents/{{ doc.id }}/file" title="Document preview"></iframe>
+    {% else %}
+      <img class="preview" src="/api/documents/{{ doc.id }}/file" alt="Document preview">
+    {% endif %}
+  </section>
+
+  <section>
+    <h3 style="margin-top:0">Validation</h3>
+    {% if issues %}
+      <ul class="issues">
+        {% for issue in issues %}
+          <li><span class="badge {{ issue.severity.value }}">{{ issue.severity.value }}</span> {{ issue.message }}</li>
+        {% endfor %}
+      </ul>
+    {% elif doc.processed_at %}
+      <p class="notice ok">No issues found. Values still need human approval.</p>
+    {% else %}
+      <p class="muted">Not processed yet.</p>
+    {% endif %}
+
+    <h3>Extracted fields</h3>
+    {% if extraction %}
+    <table>
+      <tbody>
+      {% for name, label in field_labels.items() %}
+        {% set value = extraction.fields[name] %}
+        <tr>
+          <th scope="row">{{ label }}</th>
+          {% if value is none %}
+            <td class="missing">not found</td>
+          {% else %}
+            <td>{{ value }}
+              {% if name in extraction.sources %}<div class="source" title="Source line">{{ extraction.sources[name] }}</div>{% endif %}
+            </td>
+          {% endif %}
+          <td>{% for issue in field_issues.get(name, []) %}<span class="badge {{ issue.severity.value }}" title="{{ issue.message }}">{{ issue.code.replace("_", " ") }}</span> {% endfor %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p class="muted">No fields extracted.</p>
+    {% endif %}
+
+    {% if doc.status.value not in ("approved", "rejected") %}
+    <form action="/documents/{{ doc.id }}/process" method="post" style="margin-top:1rem">
+      <button type="submit">Re-run extraction</button>
+    </form>
+    {% endif %}
+
+    {% if doc.extracted_text %}
+    <details style="margin-top:1rem">
+      <summary>Extracted text</summary>
+      <pre class="text">{{ doc.extracted_text }}</pre>
+    </details>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

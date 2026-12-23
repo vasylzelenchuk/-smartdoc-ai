@@ -37,3 +37,21 @@ def get_session(request: Request) -> Iterator[Session]:
 
 
 SessionDep = Annotated[Session, Depends(get_session)]
+
+
+def run_migrations(engine: Engine) -> None:
+    """Upgrade the database schema to the latest Alembic revision."""
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import inspect
+
+    config = Config(str(Path(__file__).resolve().parent.parent / "alembic.ini"))
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        tables = set(inspect(connection).get_table_names())
+        if "documents" in tables and "alembic_version" not in tables:
+            # Database created by the Phase 2 code (create_all, before migrations existed).
+            command.stamp(config, "0001")
+        command.upgrade(config, "head")

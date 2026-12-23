@@ -14,12 +14,37 @@ def test_upload_form_redirects_and_lists_document(client):
         follow_redirects=False,
     )
     assert response.status_code == 303
-    assert response.headers["location"] == "/?uploaded=1"
+    assert response.headers["location"] == "/documents/1"
 
-    page = client.get(response.headers["location"])
-    assert "Document #1 uploaded." in page.text
-    assert "Rechnung-42.pdf" in page.text
-    assert "Uploaded" in page.text
+    detail = client.get(response.headers["location"])
+    assert detail.status_code == 200
+    assert "Rechnung-42.pdf" in detail.text
+    assert 'src="/api/documents/1/file"' in detail.text
+
+    index = client.get("/")
+    assert '<a href="/documents/1">Rechnung-42.pdf</a>' in index.text
+    assert "Needs review" in index.text
+
+
+def test_detail_page_shows_fields_issues_and_sources(client):
+    from tests.test_processing import upload_sample
+
+    doc_id = upload_sample(client, "rechnung-fehler-summe.pdf").json()["id"]
+    page = client.get(f"/documents/{doc_id}").text
+    assert "Saxonia IT-Service UG" in page
+    assert "SIT-77-2026" in page
+    assert "but gross amount is 307.50" in page
+    assert "totals mismatch" in page
+    assert "Re-run extraction" in page
+
+
+def test_detail_page_reprocess_and_404(client):
+    from tests.test_processing import upload_sample
+
+    doc_id = upload_sample(client, "invoice-ok-uk.pdf").json()["id"]
+    response = client.post(f"/documents/{doc_id}/process", follow_redirects=False)
+    assert response.status_code == 303
+    assert client.get("/documents/999").status_code == 404
 
 
 def test_upload_form_shows_error(client):

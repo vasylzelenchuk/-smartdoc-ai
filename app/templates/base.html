@@ -22,9 +22,22 @@
     table { width: 100%; border-collapse: collapse; font-size: .95rem; }
     th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--border); }
     th { font-weight: 600; } td.num { text-align: right; font-variant-numeric: tabular-nums; }
-    tr.highlight { background: #1a7f3722; }
     .badge { display: inline-block; padding: .05rem .5rem; border-radius: 999px;
              border: 1px solid var(--border); font-size: .8rem; white-space: nowrap; }
+    .badge.needs_review, .badge.rejected { border-color: var(--err); color: var(--err); }
+    .badge.ready_for_review, .badge.approved { border-color: var(--ok); color: var(--ok); }
+    .badge.warning { border-color: #9a6700; color: #9a6700; }
+    .badge.error { border-color: var(--err); color: var(--err); }
+    .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; }
+    @media (max-width: 800px) { .split { grid-template-columns: 1fr; } }
+    .preview { width: 100%; height: 75vh; border: 1px solid var(--border); border-radius: 8px; }
+    img.preview { height: auto; max-height: 75vh; object-fit: contain; }
+    .source { font-family: ui-monospace, monospace; font-size: .75rem; opacity: .65; }
+    td.missing { color: var(--err); font-style: italic; }
+    ul.issues { padding-left: 1.1rem; } ul.issues li { margin: .25rem 0; }
+    pre.text { white-space: pre-wrap; font-size: .8rem; max-height: 40vh; overflow: auto;
+               border: 1px solid var(--border); border-radius: 6px; padding: .75rem; }
+    a.back { font-size: .9rem; }
   </style>
 </head>
 <body>

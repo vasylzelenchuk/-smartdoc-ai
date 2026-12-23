@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.models import Document
+from app.processing import process_document
 from app.storage import UploadError, save_upload
 
 
@@ -44,7 +45,9 @@ def intake_document(upload: UploadFile, session: Session, settings: Settings) ->
         (settings.upload_dir / stored.stored_filename).unlink(missing_ok=True)
         raise
     session.refresh(document)
-    return document
+    # Synchronous: text PDFs process in milliseconds. Move to a background job
+    # if OCR or an LLM call makes processing slow.
+    return process_document(document, session, settings.upload_dir)
 
 
 def list_documents(session: Session) -> list[Document]:
