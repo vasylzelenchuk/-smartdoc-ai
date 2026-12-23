@@ -72,6 +72,12 @@ class Document(Base):
     # Optimistic locking: incremented on every update; clients send the version they saw.
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
+    # Set once the approved document is included in an export batch (Phase 5).
+    export_batch_id: Mapped[int | None] = mapped_column(
+        ForeignKey("export_batches.id"), index=True, default=None
+    )
+    export_batch: Mapped["ExportBatch | None"] = relationship(back_populates="documents")
+
     events: Mapped[list["AuditEvent"]] = relationship(
         back_populates="document", order_by="AuditEvent.id", cascade="all, delete-orphan"
     )
@@ -85,6 +91,21 @@ class AuditAction(enum.StrEnum):
     CORRECTED = "corrected"
     APPROVED = "approved"
     REJECTED = "rejected"
+    EXPORTED = "exported"
+
+
+class ExportBatch(Base):
+    """A set of approved invoices handed over to another system (e.g. accounting)."""
+
+    __tablename__ = "export_batches"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_utcnow)
+    created_by: Mapped[str] = mapped_column(String(100))
+
+    documents: Mapped[list[Document]] = relationship(
+        back_populates="export_batch", order_by="Document.id"
+    )
 
 
 class AuditEvent(Base):

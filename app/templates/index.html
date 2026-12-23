@@ -18,6 +18,7 @@
     <strong>{{ counts[st] }}</strong>{{ st.value.replace("_", " ")|capitalize }}</a>
   {% endif %}{% endfor %}
 </nav>
+{% if pending_export %}<p class="muted">{{ pending_export }} approved document{{ "s" if pending_export != 1 }} waiting for export — <a href="/exports">go to exports</a>.</p>{% endif %}
 
 <h2>{% if status_filter %}{{ status_filter.value.replace("_", " ")|capitalize }}{% else %}All documents{% endif %} ({{ documents|length }})</h2>
 {% if documents %}

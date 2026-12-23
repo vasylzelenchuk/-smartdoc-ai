@@ -32,6 +32,7 @@ include = ["app*", "migrations*"]
 
 [tool.setuptools.package-data]
 app = ["templates/*.html", "static/*"]
+migrations = ["script.py.mako"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

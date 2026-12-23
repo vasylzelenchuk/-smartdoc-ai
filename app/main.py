@@ -9,7 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from app import __version__
 from app.config import SettingsDep, get_settings
 from app.db import make_engine, run_migrations
-from app.routers import documents, web
+from app.routers import documents, exports, web
 
 
 def create_app() -> FastAPI:
@@ -39,6 +39,7 @@ def create_app() -> FastAPI:
         return {"status": "ok", "version": __version__, "environment": settings.environment}
 
     app.include_router(documents.router)
+    app.include_router(exports.router)
     app.include_router(web.router)
     return app
 

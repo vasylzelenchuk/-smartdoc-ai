@@ -98,6 +98,7 @@
         {% endif %}
         {% if d.reason %}<div>Reason: {{ d.reason }}</div>{% endif %}
         {% if d.comment %}<div>Comment: {{ d.comment }}</div>{% endif %}
+        {% if d.export_batch_id %}<div>Export batch <a href="/exports">#{{ d.export_batch_id }}</a></div>{% endif %}
         {% if d.issues %}<div class="muted">Issues: {{ d.issues|join(", ") }}</div>{% endif %}
       </li>
       {% endfor %}

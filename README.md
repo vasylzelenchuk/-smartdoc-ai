@@ -3,7 +3,7 @@
 AI-assisted invoice and document processing with deterministic validation and human review.
 
 > **Status:** MVP workflow works end to end: upload → text and field extraction → validation →
-> human review (corrections, approve/reject) → audit history. Not production-ready; see
+> human review (corrections, approve/reject) → audit history → export. Not production-ready; see
 > [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md) for scope and roadmap.
 
 ## Stack
@@ -54,10 +54,14 @@ and <http://127.0.0.1:8000/docs> (API documentation).
 - **Concurrent edits:** each document has a version; a change based on an outdated version is
   refused with a clear message instead of silently overwriting someone else's work.
 - **Dashboard:** counts per status, list filtered by status, supplier and gross amount.
+- **Export:** approved invoices are handed over in batches as CSV (German Excel format) or JSON.
+  Each document is exported exactly once; batches can be downloaded again. Spreadsheet formulas
+  in document text are neutralised in the CSV.
 
 ```text
 uploaded → processing → needs_review ⇄ ready_for_review → approved
                               └──────────────┴──────────→ rejected (reason required)
+approved → export batch (CSV / JSON)
 ```
 
 The extractor sits behind a small interface (`app/extractors.py`), so an LLM-based
@@ -70,6 +74,9 @@ invoice, a totals mismatch, a missing invoice number and an English invoice. Upl
 the start page to see each outcome. Regenerate with `python scripts/make_samples.py`.
 
 ## API
+
+Full guide with examples and error formats: [`docs/API.md`](docs/API.md). A runnable
+end-to-end walkthrough: `scripts/api_demo.sh` (run it against a fresh instance).
 
 | Method | Path | Description |
 |---|---|---|
@@ -84,6 +91,9 @@ the start page to see each outcome. Regenerate with `python scripts/make_samples
 | `POST` | `/api/documents/{id}/approve` | Approve (`reviewer`, `version`, optional `comment`) |
 | `POST` | `/api/documents/{id}/reject` | Reject (`reviewer`, `version`, `reason`) |
 | `POST` | `/api/documents/{id}/process` | Re-run extraction (replaces corrections) |
+| `GET` | `/api/exports` | Pending count and export batches |
+| `POST` | `/api/exports` | Export all approved, not yet exported invoices (`reviewer`) |
+| `GET` | `/api/exports/{id}/invoices.csv` / `.json` | Download a batch |
 | `GET` | `/api/documents/{id}/file` | View the stored file |
 
 Example:
@@ -91,6 +101,20 @@ Example:
 ```bash
 curl -F "file=@invoice.pdf" http://127.0.0.1:8000/api/documents
 ```
+
+## Docker
+
+A `Dockerfile` is included (Python 3.12 slim, non-root user, data in the `/data` volume,
+production mode, health check). **It has not been built or tested yet** — Docker was not
+available on the development machine.
+
+```bash
+docker build -t smartdoc-ai .
+docker run -p 127.0.0.1:8000:8000 -v smartdoc-data:/data smartdoc-ai
+```
+
+There is no login: publish the port on `127.0.0.1` only, as above, or put the app behind an
+authenticating reverse proxy.
 
 ## Database migrations
 

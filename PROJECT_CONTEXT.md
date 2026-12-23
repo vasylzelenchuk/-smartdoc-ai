@@ -18,7 +18,7 @@
 - **Primary branch:** `main`
 - **Tracking branch:** `origin/main`
 - **Repository starting point (as reported):** one `Initial commit` containing `README.md`.
-- **Current state (2026-12-23):** Phases 1–4 implemented (skeleton; intake; extraction + validation; human review workflow with audit history; 132 passing tests). See section 14.
+- **Current state (2026-12-23):** Phases 1–5 implemented except Docker verification (intake; extraction + validation; review workflow with audit history; export; 148 passing tests). See section 14.
 
 ## 2. Target role and portfolio strategy
 
@@ -277,11 +277,11 @@ Do not overwrite an existing `README.md` until its current contents have been re
 - [x] Add a status dashboard.
 
 ### Phase 5 — Integration and demonstration
-- [ ] Add a simple CSV/JSON export or webhook.
-- [ ] Document API endpoints with examples.
-- [ ] Prepare synthetic demo documents.
+- [x] Add a simple CSV/JSON export or webhook. (Export batches; no webhook.)
+- [x] Document API endpoints with examples. (`docs/API.md`, `scripts/api_demo.sh`)
+- [x] Prepare synthetic demo documents. (`samples/`, done in Phase 3)
 - [ ] Add screenshots or a short demo recording.
-- [ ] Add Docker/deployment only after local setup is reliable.
+- [ ] Add Docker/deployment only after local setup is reliable. (`Dockerfile` written, not yet built/tested: no Docker on the dev machine.)
 
 ### Phase 6 — Portfolio polish
 - [ ] Write a professional README in English.
@@ -358,7 +358,9 @@ If `git push` requests authentication, use a supported secure GitHub authenticat
 - Rules decided: approval only from `ready_for_review` and only if stored values re-validate without errors; web approval refused if the form has unsaved edits; rejection needs a reason; approved/rejected are final (no reopen yet); re-processing replaces corrections and is audited.
 - Checks run (Phase 4): `pytest` (132 passed), `ruff check`, `ruff format --check` (clean); manual smoke test on a separate instance (missing name 422, save 303 → ready_for_review, stale version 409, approve 303, history shows old → new, dashboard counts); owner's dev DB migrated to 0003 with existing document's fields backfilled.
 - Security limitations to state honestly: no authentication/roles (reviewer name is unverified), no CSRF protection; suitable for local demo only.
-- Not implemented yet: CSV/JSON export or webhook, OCR, LLM extractor, authentication, reopen of final documents, Docker/deployment.
+- Phase 5 exists: `ExportBatch` model + `Document.export_batch_id` (migration 0004), `app/exports.py` (batching, CSV German format with formula neutralisation, JSON), `app/routers/exports.py`, `/exports` page, nav links, pending-export hint on dashboard, `docs/API.md`, `scripts/api_demo.sh`, `Dockerfile`, `.dockerignore`. `app.db.alembic_config()` locates migrations via the installed `migrations` package.
+- Checks run (Phase 5): `pytest` (148 passed), `ruff` clean; `scripts/api_demo.sh` ran successfully against a fresh instance; wheel built and installed into a separate venv, app started outside the repo (migrations, upload, pages OK). Docker image NOT built (Docker unavailable).
+- Not implemented yet: webhook, OCR, LLM extractor, authentication/roles, CSRF protection, reopen of final documents, verified Docker deployment, screenshots/demo recording.
 
 ### Still unknown
 - The employer's exact internal processes, systems, or data requirements.
@@ -368,7 +370,7 @@ If `git push` requests authentication, use a supported secure GitHub authenticat
 
 ## 15. Immediate next actions
 
-1. Phase 5: export of approved invoices (CSV/JSON) as the integration point, API examples, Docker setup; then decide on LLM extractor.
+1. Decide on the LLM extractor (provider, API key, what data may leave the machine); build and test the Docker image on a machine with Docker; Phase 6 portfolio polish (screenshots, README narrative, interview demo script).
 2. Implement one complete vertical slice: sample invoice upload → extraction → validation → human review → status update.
 3. Add tests and document the result.
 4. Keep this file accurate as the project evolves.

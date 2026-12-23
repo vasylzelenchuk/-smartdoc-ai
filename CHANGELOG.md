@@ -3,6 +3,18 @@
 ## [Unreleased]
 
 ### Added
+- Export (Phase 5): approved invoices in batches; each document exported exactly once,
+  batches downloadable again. CSV for German Excel (`;`, `1.234,56`, `DD.MM.YYYY`, UTF-8 BOM,
+  formula neutralisation) and JSON for systems. Export page, API endpoints, audit event,
+  migration 0004.
+- `docs/API.md` and `scripts/api_demo.sh` (end-to-end API walkthrough, verified against a
+  fresh instance).
+- `Dockerfile` and `.dockerignore` (not yet built or tested).
+- 148 automated tests.
+
+### Fixed
+- Migrations now also run from an installed package (no dependency on `alembic.ini` or the
+  working directory); verified with a wheel install started outside the repository.
 - Human review workflow (Phase 4): in-place corrections with re-validation, approve (only
   without errors) and reject (reason required); approved/rejected documents are final.
 - Server-side status transition rules shared by web UI and API.

@@ -11,6 +11,7 @@ from fastapi.templating import Jinja2Templates
 from app import __version__
 from app.config import SettingsDep
 from app.db import SessionDep
+from app.exports import count_pending, create_batch, list_batches
 from app.invoice import FIELD_LABELS, ExtractionResult
 from app.models import Document, DocumentStatus
 from app.processing import process_document
@@ -40,6 +41,7 @@ NOTICES = {
     "approved": "Document approved.",
     "rejected": "Document rejected.",
     "reprocessed": "Extraction re-run; previous values were replaced.",
+    "exported": "Export batch created.",
 }
 STATUS_ORDER = [
     DocumentStatus.NEEDS_REVIEW,
@@ -105,6 +107,7 @@ def _render_index(request, session, settings, *, status_filter=None, error=None,
             "counts": status_counts(session),
             "status_order": STATUS_ORDER,
             "status_filter": status_filter,
+            "pending_export": count_pending(session),
             "max_upload_mb": settings.max_upload_mb,
             "error": error,
         },
@@ -313,3 +316,68 @@ def document_reprocess(
         )
 
     return _handle(request, session, settings, document, form, action, "reprocessed")
+
+
+# --- exports ---------------------------------------------------------------------
+
+
+def _render_exports(
+    request, session, settings, *, notice=None, error=None, reviewer=None, status_code=200
+):
+    return templates.TemplateResponse(
+        request,
+        "exports.html",
+        {
+            **_base_context(settings),
+            "pending": count_pending(session),
+            "batches": list_batches(session),
+            "reviewer": reviewer if reviewer is not None else _reviewer_from_cookie(request),
+            "notice": NOTICES.get(notice or ""),
+            "error": error,
+        },
+        status_code=status_code,
+    )
+
+
+@router.get("/exports", response_class=HTMLResponse)
+def exports_page(
+    request: Request, session: SessionDep, settings: SettingsDep, notice: str | None = None
+) -> HTMLResponse:
+    return _render_exports(request, session, settings, notice=notice)
+
+
+@router.post("/exports")
+def exports_create(
+    request: Request, form: FormDep, session: SessionDep, settings: SettingsDep
+) -> Response:
+    reviewer = form.get("reviewer", "")
+    try:
+        create_batch(session, reviewer)
+    except InvalidInputError as exc:
+        session.rollback()
+        return _render_exports(
+            request,
+            session,
+            settings,
+            error=exc.errors.get("reviewer", str(exc)),
+            reviewer=reviewer,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
+    except WorkflowError as exc:
+        session.rollback()
+        return _render_exports(
+            request,
+            session,
+            settings,
+            error=str(exc),
+            reviewer=reviewer,
+            status_code=status.HTTP_409_CONFLICT,
+        )
+    response = RedirectResponse("/exports?notice=exported", status_code=status.HTTP_303_SEE_OTHER)
+    response.set_cookie(
+        REVIEWER_COOKIE,
+        quote(" ".join(reviewer.split())),
+        max_age=60 * 60 * 24 * 365,
+        samesite="lax",
+    )
+    return response

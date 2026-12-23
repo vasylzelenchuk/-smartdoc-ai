@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif;
+            --border: #8884; --ok: #1a7f37; --err: #cf222e; }
+    body { max-width: 1040px; margin: 0 auto; padding: 1.5rem; line-height: 1.5; }
+    header { display: flex; justify-content: space-between; align-items: baseline;
+             border-bottom: 1px solid var(--border); margin-bottom: 1.5rem; }
+    h1 { margin: .5rem 0; } h2 { font-size: 1.15rem; margin-top: 2rem; }
+    .muted { opacity: .7; font-size: .9rem; }
+    .card { border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.25rem; }
+    .notice { border-radius: 6px; padding: .6rem .9rem; margin-bottom: 1rem; }
+    .notice.ok { border: 1px solid var(--ok); color: var(--ok); }
+    .notice.err { border: 1px solid var(--err); color: var(--err); }
+    form.upload { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
+    button { padding: .4rem 1rem; border-radius: 6px; border: 1px solid var(--border);
+             cursor: pointer; font: inherit; }
+    table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+    th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--border); }
+    th { font-weight: 600; } td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .badge { display: inline-block; padding: .05rem .5rem; border-radius: 999px;
+             border: 1px solid var(--border); font-size: .8rem; white-space: nowrap; }
+    .badge.needs_review, .badge.rejected { border-color: var(--err); color: var(--err); }
+    .badge.ready_for_review, .badge.approved { border-color: var(--ok); color: var(--ok); }
+    .badge.warning { border-color: #9a6700; color: #9a6700; }
+    .badge.error { border-color: var(--err); color: var(--err); }
+    .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; }
+    @media (max-width: 800px) { .split { grid-template-columns: 1fr; } }
+    .preview { width: 100%; height: 75vh; border: 1px solid var(--border); border-radius: 8px; }
+    img.preview { height: auto; max-height: 75vh; object-fit: contain; }
+    .source { font-family: ui-monospace, monospace; font-size: .75rem; opacity: .65; }
+    td.missing { color: var(--err); font-style: italic; }
+    ul.issues { padding-left: 1.1rem; } ul.issues li { margin: .25rem 0; }
+    pre.text { white-space: pre-wrap; font-size: .8rem; max-height: 40vh; overflow: auto;
+               border: 1px solid var(--border); border-radius: 6px; padding: .75rem; }
+    a.back { font-size: .9rem; }
+    .stats { display: flex; gap: .6rem; flex-wrap: wrap; margin: 1.5rem 0 .5rem; }
+    .stat { border: 1px solid var(--border); border-radius: 8px; padding: .4rem .8rem;
+            text-decoration: none; color: inherit; min-width: 7rem; }
+    .stat strong { display: block; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+    .stat.active { outline: 2px solid currentColor; }
+    .stat.needs_review strong, .stat.rejected strong { color: var(--err); }
+    .stat.ready_for_review strong, .stat.approved strong { color: var(--ok); }
+    input[type=text], input[type=date], textarea { font: inherit; padding: .3rem .45rem;
+            border: 1px solid var(--border); border-radius: 5px; width: 100%; box-sizing: border-box;
+            background: transparent; color: inherit; }
+    input:disabled { border-color: transparent; opacity: 1; }
+    .invalid input { border-color: var(--err); }
+    .field-error { color: var(--err); font-size: .8rem; }
+    .actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-top: .75rem; }
+    button.primary { border-color: var(--ok); color: var(--ok); font-weight: 600; }
+    button.danger { border-color: var(--err); color: var(--err); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    label.block { display: block; font-size: .85rem; margin-top: .75rem; }
+    ol.history { padding-left: 1.2rem; font-size: .9rem; } ol.history li { margin: .4rem 0; }
+    ol.history ul { margin: .15rem 0; padding-left: 1rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>{{ app_name }}</h1>
+    <nav class="muted"><a href="/">Documents</a> · <a href="/exports">Exports</a> · <a href="/docs">API</a> · v{{ version }}</nav>
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

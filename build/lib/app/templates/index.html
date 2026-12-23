@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h2 style="margin-top:0">Upload a document</h2>
+  {% if error %}<div class="notice err" role="alert">{{ error }}</div>{% endif %}
+  <form class="upload" action="/upload" method="post" enctype="multipart/form-data">
+    <input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required>
+    <button type="submit">Upload</button>
+    <span class="muted">PDF, PNG or JPEG, up to {{ max_upload_mb }} MB. Use synthetic sample documents only.</span>
+  </form>
+</section>
+
+<nav class="stats" aria-label="Documents by status">
+  <a class="stat{% if not status_filter %} active{% endif %}" href="/">
+    <strong>{{ counts.values()|sum }}</strong>All</a>
+  {% for st in status_order %}{% if counts[st] or st.value in ("needs_review", "ready_for_review", "approved", "rejected") %}
+  <a class="stat {{ st.value }}{% if status_filter == st %} active{% endif %}" href="/?status={{ st.value }}">
+    <strong>{{ counts[st] }}</strong>{{ st.value.replace("_", " ")|capitalize }}</a>
+  {% endif %}{% endfor %}
+</nav>
+{% if pending_export %}<p class="muted">{{ pending_export }} approved document{{ "s" if pending_export != 1 }} waiting for export — <a href="/exports">go to exports</a>.</p>{% endif %}
+
+<h2>{% if status_filter %}{{ status_filter.value.replace("_", " ")|capitalize }}{% else %}All documents{% endif %} ({{ documents|length }})</h2>
+{% if documents %}
+<table>
+  <thead>
+    <tr><th>#</th><th>File</th><th>Supplier</th><th class="num">Gross</th><th>Uploaded (UTC)</th><th>Status</th></tr>
+  </thead>
+  <tbody>
+    {% for doc in documents %}
+    {% set f = doc.fields or {} %}
+    <tr>
+      <td>{{ doc.id }}</td>
+      <td><a href="/documents/{{ doc.id }}">{{ doc.original_filename }}</a></td>
+      <td>{{ f.get("supplier_name") or "—" }}</td>
+      <td class="num">{% if f.get("gross_amount") %}{{ f.get("gross_amount") }} {{ f.get("currency") or "" }}{% else %}—{% endif %}</td>
+      <td>{{ doc.uploaded_at.strftime("%Y-%m-%d %H:%M") }}</td>
+      <td><span class="badge {{ doc.status.value }}">{{ doc.status.value.replace("_", " ")|capitalize }}</span></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No documents{% if status_filter %} with this status{% endif %}.</p>
+{% endif %}
+{% endblock %}

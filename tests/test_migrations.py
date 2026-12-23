@@ -13,8 +13,10 @@ def test_fresh_database_is_migrated_to_head(tmp_path):
     expected = {"extraction", "issues", "extracted_text", "processed_at", "fields", "version"}
     assert expected <= columns(engine)
     assert "actor" in columns(engine, "audit_events")
+    assert "export_batch_id" in columns(engine)
+    assert "created_by" in columns(engine, "export_batches")
     with engine.connect() as conn:
-        assert conn.scalar(sa.text("SELECT version_num FROM alembic_version")) == "0003"
+        assert conn.scalar(sa.text("SELECT version_num FROM alembic_version")) == "0004"
 
 
 PHASE2_SCHEMA = """
@@ -50,10 +52,11 @@ def test_phase2_database_without_alembic_is_upgraded_keeping_data(tmp_path):
 
 def test_0003_backfills_current_fields_from_extraction(tmp_path):
     from alembic import command
-    from alembic.config import Config
+
+    from app.db import alembic_config
 
     engine = make_engine(f"sqlite:///{tmp_path / 'b.db'}")
-    config = Config("alembic.ini")
+    config = alembic_config()
     with engine.begin() as conn:
         config.attributes["connection"] = conn
         command.upgrade(config, "0002")

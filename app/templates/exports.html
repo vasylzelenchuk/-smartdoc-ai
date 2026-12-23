@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Exports · {{ app_name }}{% endblock %}
+{% block content %}
+<h2 style="margin-top:0">Export approved invoices</h2>
+{% if notice %}<div class="notice ok" role="status">{{ notice }}</div>{% endif %}
+{% if error %}<div class="notice err" role="alert">{{ error }}</div>{% endif %}
+
+<section class="card">
+  <p><strong>{{ pending }}</strong> approved document{{ "s" if pending != 1 }} waiting for export.</p>
+  <form method="post" action="/exports" class="upload">
+    <label>Your name <input type="text" name="reviewer" value="{{ reviewer }}" maxlength="100" style="width:14rem"></label>
+    <button type="submit" class="primary" {% if not pending %}disabled{% endif %}>Create export batch</button>
+  </form>
+  <p class="muted">Each approved document is exported exactly once. Batches can be downloaded again at any time.
+    CSV is formatted for German Excel (semicolon, 1.234,56, DD.MM.YYYY); JSON uses ISO dates and decimal strings.</p>
+</section>
+
+<h2>Batches ({{ batches|length }})</h2>
+{% if batches %}
+<table>
+  <thead><tr><th>#</th><th>Created (UTC)</th><th>By</th><th class="num">Invoices</th><th>Download</th></tr></thead>
+  <tbody>
+  {% for batch in batches %}
+    <tr>
+      <td>{{ batch.id }}</td>
+      <td>{{ batch.created_at.strftime("%Y-%m-%d %H:%M") }}</td>
+      <td>{{ batch.created_by }}</td>
+      <td class="num">{{ batch.documents|length }}</td>
+      <td><a href="/api/exports/{{ batch.id }}/invoices.csv">CSV</a> · <a href="/api/exports/{{ batch.id }}/invoices.json">JSON</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No exports yet.</p>
+{% endif %}
+{% endblock %}

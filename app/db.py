@@ -41,13 +41,10 @@ SessionDep = Annotated[Session, Depends(get_session)]
 
 def run_migrations(engine: Engine) -> None:
     """Upgrade the database schema to the latest Alembic revision."""
-    from pathlib import Path
-
     from alembic import command
-    from alembic.config import Config
     from sqlalchemy import inspect
 
-    config = Config(str(Path(__file__).resolve().parent.parent / "alembic.ini"))
+    config = alembic_config()
     with engine.begin() as connection:
         config.attributes["connection"] = connection
         tables = set(inspect(connection).get_table_names())
@@ -55,3 +52,20 @@ def run_migrations(engine: Engine) -> None:
             # Database created by the Phase 2 code (create_all, before migrations existed).
             command.stamp(config, "0001")
         command.upgrade(config, "head")
+
+
+def alembic_config():
+    """Alembic configuration that works from a source checkout and an installed package.
+
+    `alembic.ini` is only needed for the alembic command-line tool; the app locates the
+    migration scripts through the installed `migrations` package.
+    """
+    from pathlib import Path
+
+    from alembic.config import Config
+
+    import migrations
+
+    config = Config()
+    config.set_main_option("script_location", str(Path(migrations.__file__).resolve().parent))
+    return config
