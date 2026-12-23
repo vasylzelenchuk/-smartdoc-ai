@@ -18,7 +18,7 @@
 - **Primary branch:** `main`
 - **Tracking branch:** `origin/main`
 - **Repository starting point (as reported):** one `Initial commit` containing `README.md`.
-- **Current state (2026-12-23):** Phase 1 skeleton implemented (FastAPI app, `/health`, start page, settings, 4 passing tests). See section 14.
+- **Current state (2026-12-23):** Phases 1–2 implemented (skeleton; document upload, storage, list; 39 passing tests). See section 14.
 
 ## 2. Target role and portfolio strategy
 
@@ -256,10 +256,10 @@ Do not overwrite an existing `README.md` until its current contents have been re
 - [x] Add basic automated tests and run instructions.
 
 ### Phase 2 — Document intake
-- [ ] Implement safe PDF/image upload.
-- [ ] Validate file type and size.
-- [ ] Store files safely and persist metadata.
-- [ ] Display uploaded documents and statuses.
+- [x] Implement safe PDF/image upload.
+- [x] Validate file type and size.
+- [x] Store files safely and persist metadata.
+- [x] Display uploaded documents and statuses.
 
 ### Phase 3 — Extraction and validation
 - [ ] Extract text from supported PDFs.
@@ -348,8 +348,10 @@ If `git push` requests authentication, use a supported secure GitHub authenticat
 
 ### Verified by inspecting the repository (2026-12-23)
 - Phase 1 skeleton exists: `app/main.py` (FastAPI, `/health`, `/` start page, `/docs` outside production), `app/config.py` (settings), `app/templates/`, `tests/` (4 tests, all passing), `pyproject.toml`, `.env.example`, `.gitignore`, `CHANGELOG.md`.
-- Checks run: `pytest` (4 passed), `ruff check`, `ruff format --check` (clean); manual `uvicorn` smoke test of `/health` and `/`.
-- Not implemented yet: upload, storage, database, extraction, validation, review, dashboard, AI provider, Docker/deployment.
+- Phase 2 (document intake) exists: `app/storage.py` (content-based type detection, size/empty/extension checks, generated filenames, atomic write), `app/services.py` (intake, SHA-256 duplicate rejection), `app/models.py` (`Document`, `DocumentStatus`, UTC timestamps), `app/db.py` (SQLite/SQLAlchemy, schema via `create_all`), `app/routers/documents.py` (JSON API), `app/routers/web.py` + `index.html` (upload form, document list).
+- Checks run: `pytest` (39 passed), `ruff check`, `ruff format --check` (clean); manual smoke test on a separate server instance: API upload 201, duplicate 409, fake PDF 422, form error 400, inline file view, list page.
+- Known limitation: no Alembic migrations yet; schema changes currently require deleting `data/smartdoc.db`.
+- Not implemented yet: text extraction, field extraction, validation rules, review screen, status transitions, audit history, dashboard, AI provider, Docker/deployment.
 
 ### Still unknown
 - The employer's exact internal processes, systems, or data requirements.
@@ -359,7 +361,7 @@ If `git push` requests authentication, use a supported secure GitHub authenticat
 
 ## 15. Immediate next actions
 
-1. Phase 2: safe PDF/image upload with type/size validation, SQLite persistence, document list page.
+1. Phase 3: text extraction from PDFs, typed invoice schema, deterministic validation rules; extraction behind a provider-neutral interface.
 2. Implement one complete vertical slice: sample invoice upload → extraction → validation → human review → status update.
 3. Add tests and document the result.
 4. Keep this file accurate as the project evolves.

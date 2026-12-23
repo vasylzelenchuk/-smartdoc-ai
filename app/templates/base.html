@@ -5,17 +5,32 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <style>
-    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
-    body { max-width: 960px; margin: 0 auto; padding: 1.5rem; line-height: 1.5; }
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif;
+            --border: #8884; --ok: #1a7f37; --err: #cf222e; }
+    body { max-width: 1040px; margin: 0 auto; padding: 1.5rem; line-height: 1.5; }
     header { display: flex; justify-content: space-between; align-items: baseline;
-             border-bottom: 1px solid #8884; margin-bottom: 1.5rem; }
+             border-bottom: 1px solid var(--border); margin-bottom: 1.5rem; }
+    h1 { margin: .5rem 0; } h2 { font-size: 1.15rem; margin-top: 2rem; }
     .muted { opacity: .7; font-size: .9rem; }
+    .card { border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.25rem; }
+    .notice { border-radius: 6px; padding: .6rem .9rem; margin-bottom: 1rem; }
+    .notice.ok { border: 1px solid var(--ok); color: var(--ok); }
+    .notice.err { border: 1px solid var(--err); color: var(--err); }
+    form.upload { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
+    button { padding: .4rem 1rem; border-radius: 6px; border: 1px solid var(--border);
+             cursor: pointer; font: inherit; }
+    table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+    th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--border); }
+    th { font-weight: 600; } td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr.highlight { background: #1a7f3722; }
+    .badge { display: inline-block; padding: .05rem .5rem; border-radius: 999px;
+             border: 1px solid var(--border); font-size: .8rem; white-space: nowrap; }
   </style>
 </head>
 <body>
   <header>
     <h1>{{ app_name }}</h1>
-    <span class="muted">v{{ version }}</span>
+    <span class="muted">v{{ version }} · <a href="/docs">API</a></span>
   </header>
   <main>{% block content %}{% endblock %}</main>
 </body>

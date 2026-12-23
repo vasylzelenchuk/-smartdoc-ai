@@ -13,6 +13,7 @@ def test_index_page_renders(client):
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "SmartDoc AI" in response.text
+    assert 'action="/upload"' in response.text
 
 
 def test_api_docs_available_outside_production(client):

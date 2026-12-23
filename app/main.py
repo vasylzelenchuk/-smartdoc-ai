@@ -1,26 +1,35 @@
 """FastAPI application entry point."""
 
-from pathlib import Path
-from typing import Annotated
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Request
-from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
+from fastapi import FastAPI
+from sqlalchemy.orm import sessionmaker
 
 from app import __version__
-from app.config import Settings, get_settings
-
-SettingsDep = Annotated[Settings, Depends(get_settings)]
-
-TEMPLATES_DIR = Path(__file__).parent / "templates"
-templates = Jinja2Templates(directory=TEMPLATES_DIR)
+from app.config import SettingsDep, get_settings
+from app.db import Base, make_engine
+from app.routers import documents, web
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        settings.upload_dir.mkdir(parents=True, exist_ok=True)
+        engine = make_engine(settings.resolved_database_url)
+        # Schema is created directly for the MVP; switch to Alembic migrations
+        # before the schema has to evolve with existing data.
+        Base.metadata.create_all(engine)
+        app.state.session_factory = sessionmaker(engine, expire_on_commit=False)
+        yield
+        engine.dispose()
+
     app = FastAPI(
         title=settings.app_name,
         version=__version__,
+        lifespan=lifespan,
         # Interactive API docs only outside production.
         docs_url=None if settings.environment == "production" else "/docs",
         redoc_url=None,
@@ -31,12 +40,8 @@ def create_app() -> FastAPI:
         """Liveness check for monitoring and deployment."""
         return {"status": "ok", "version": __version__, "environment": settings.environment}
 
-    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
-    def index(request: Request, settings: SettingsDep) -> HTMLResponse:
-        return templates.TemplateResponse(
-            request, "index.html", {"app_name": settings.app_name, "version": __version__}
-        )
-
+    app.include_router(documents.router)
+    app.include_router(web.router)
     return app
 
 
