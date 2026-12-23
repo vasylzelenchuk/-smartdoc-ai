@@ -19,10 +19,10 @@ def test_upload_form_redirects_and_lists_document(client):
     detail = client.get(response.headers["location"])
     assert detail.status_code == 200
     assert "Rechnung-42.pdf" in detail.text
-    assert 'src="/api/documents/1/file"' in detail.text
+    assert 'src="/api/documents/1/file#' in detail.text
 
     index = client.get("/")
-    assert '<a href="/documents/1">Rechnung-42.pdf</a>' in index.text
+    assert 'href="/documents/1">Rechnung-42.pdf</a>' in index.text
     assert "Needs review" in index.text
 
 
@@ -64,3 +64,37 @@ def test_filenames_are_html_escaped(client):
     page = client.get("/").text
     assert "<img src=x" not in page
     assert "&lt;img src=x onerror=alert(1)&gt;.pdf" in page
+
+
+def test_german_display_filters():
+    from datetime import UTC, date, datetime
+
+    from app.routers.web import de_date, de_number
+
+    assert de_number("1190.00") == "1.190,00"
+    assert de_number("-5") == "-5,00"
+    assert de_number(None) == ""
+    assert de_date("2026-12-01") == "01.12.2026"
+    assert de_date(date(2026, 1, 5)) == "05.01.2026"
+    assert de_date(datetime(2026, 12, 23, 9, 5, tzinfo=UTC)) == "23.12.2026 09:05"
+    assert de_date(None) == ""
+
+
+def test_decision_stamp_on_final_documents(client):
+    from tests.test_processing import upload_sample
+
+    doc = upload_sample(client, "rechnung-ok-buerobedarf.pdf").json()
+    response = client.post(
+        f"/documents/{doc['id']}/approve",
+        data={"reviewer": "Anna Müller", "version": str(doc["version"])},
+        follow_redirects=False,
+    )
+    page = client.get(response.headers["location"]).text
+    assert 'class="stamp approved fresh"' in page  # animated once, right after the decision
+    assert "Freigegeben" in page and "Approved by Anna Müller" in page
+    assert 'class="stamp approved"' in client.get(f"/documents/{doc['id']}").text
+
+
+def test_static_stylesheet_is_served(client):
+    response = client.get("/static/app.css")
+    assert response.status_code == 200 and "--stamp" in response.text

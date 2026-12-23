@@ -101,7 +101,7 @@ def test_dashboard_counts_and_filter(client):
     upload(client)
     upload(client, "rechnung-fehler-summe.pdf")
     page = client.get("/").text
-    assert "Elbtal Bürobedarf GmbH" in page and "1190.00 EUR" in page
+    assert "Elbtal Bürobedarf GmbH" in page and "1.190,00 EUR" in page  # German format
     filtered = client.get("/?status=needs_review").text
     assert "Saxonia IT-Service UG" in filtered and "Elbtal" not in filtered
     assert client.get("/?status=bogus").status_code == 200

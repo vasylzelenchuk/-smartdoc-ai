@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed
+- New visual design ("Belegprüfung"): the document is shown as a sheet on a desk next to a
+  review sheet modelled on a paper Kontierungsstempel; approval and rejection leave an ink
+  stamp (FREIGEGEBEN / ABGELEHNT) on the document. Status-first inbox headline, status tabs,
+  amounts and dates in German format, source lines shown as quotations, history timeline,
+  responsive layout, visible keyboard focus, reduced-motion support. Stylesheet moved to
+  `app/static/app.css`.
+
 ### Added
 - Export (Phase 5): approved invoices in batches; each document exported exactly once,
   batches downloadable again. CSV for German Excel (`;`, `1.234,56`, `DD.MM.YYYY`, UTF-8 BOM,

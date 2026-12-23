@@ -2,8 +2,10 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import sessionmaker
 
 from app import __version__
@@ -38,6 +40,7 @@ def create_app() -> FastAPI:
         """Liveness check for monitoring and deployment."""
         return {"status": "ok", "version": __version__, "environment": settings.environment}
 
+    app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
     app.include_router(documents.router)
     app.include_router(exports.router)
     app.include_router(web.router)

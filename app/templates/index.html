@@ -1,46 +1,73 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="card">
-  <h2 style="margin-top:0">Upload a document</h2>
-  {% if error %}<div class="notice err" role="alert">{{ error }}</div>{% endif %}
-  <form class="upload" action="/upload" method="post" enctype="multipart/form-data">
-    <input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required>
-    <button type="submit">Upload</button>
-    <span class="muted">PDF, PNG or JPEG, up to {{ max_upload_mb }} MB. Use synthetic sample documents only.</span>
+{% set needs = counts[status_order[0]] %}
+{% set ready = counts[status_order[1]] %}
+{% set total = counts.values()|sum %}
+<section class="intro">
+  <div>
+    <h1 class="headline">
+      {%- if needs -%}{{ needs }} invoice{{ "s" if needs != 1 }} need{{ "s" if needs == 1 }} your review.
+      {%- elif ready -%}{{ ready }} invoice{{ "s" if ready != 1 }} ready to approve.
+      {%- elif total -%}Nothing is waiting for review.
+      {%- else -%}Add the first invoice to start.{%- endif -%}
+    </h1>
+    {% if (needs and ready) or pending_export %}
+    <p class="headline-sub">
+      {% if needs and ready %}{{ ready }} more {{ "is" if ready == 1 else "are" }} ready to approve.{% endif %}
+      {% if pending_export %}{{ pending_export }} approved document{{ "s" if pending_export != 1 }} waiting for export, <a href="/exports">create an export</a>.{% endif %}
+    </p>
+    {% endif %}
+  </div>
+
+  <form class="intake" action="/upload" method="post" enctype="multipart/form-data">
+    <h2><label for="file">Add an invoice</label></h2>
+    {% if error %}<p class="notice err" role="alert">{{ error }}</p>{% endif %}
+    <div class="intake-row">
+      <input id="file" type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required>
+      <button type="submit" class="primary">Upload</button>
+    </div>
+    <p class="hint">PDF, PNG or JPEG up to {{ max_upload_mb }} MB. Fields are read and checked right after upload.</p>
   </form>
 </section>
 
-<nav class="stats" aria-label="Documents by status">
-  <a class="stat{% if not status_filter %} active{% endif %}" href="/">
-    <strong>{{ counts.values()|sum }}</strong>All</a>
+<nav class="tabs" aria-label="Filter by status">
+  <a href="/"{% if not status_filter %} aria-current="page"{% endif %}>All<span class="count">{{ total }}</span></a>
   {% for st in status_order %}{% if counts[st] or st.value in ("needs_review", "ready_for_review", "approved", "rejected") %}
-  <a class="stat {{ st.value }}{% if status_filter == st %} active{% endif %}" href="/?status={{ st.value }}">
-    <strong>{{ counts[st] }}</strong>{{ st.value.replace("_", " ")|capitalize }}</a>
+  <a href="/?status={{ st.value }}"{% if status_filter == st %} aria-current="page"{% endif %}>{{ st|status_label }}<span class="count">{{ counts[st] }}</span></a>
   {% endif %}{% endfor %}
 </nav>
-{% if pending_export %}<p class="muted">{{ pending_export }} approved document{{ "s" if pending_export != 1 }} waiting for export — <a href="/exports">go to exports</a>.</p>{% endif %}
 
-<h2>{% if status_filter %}{{ status_filter.value.replace("_", " ")|capitalize }}{% else %}All documents{% endif %} ({{ documents|length }})</h2>
+<h2 class="visually-hidden">{% if status_filter %}{{ status_filter|status_label }}{% else %}All documents{% endif %} ({{ documents|length }})</h2>
 {% if documents %}
-<table>
+<table class="ledger">
   <thead>
-    <tr><th>#</th><th>File</th><th>Supplier</th><th class="num">Gross</th><th>Uploaded (UTC)</th><th>Status</th></tr>
+    <tr>
+      <th scope="col">Supplier and file</th>
+      <th scope="col" class="col-optional">Invoice no.</th>
+      <th scope="col" class="col-optional">Invoice date</th>
+      <th scope="col" class="num">Gross amount</th>
+      <th scope="col">Status</th>
+      <th scope="col" class="col-optional">Uploaded</th>
+    </tr>
   </thead>
   <tbody>
     {% for doc in documents %}
     {% set f = doc.fields or {} %}
     <tr>
-      <td>{{ doc.id }}</td>
-      <td><a href="/documents/{{ doc.id }}">{{ doc.original_filename }}</a></td>
-      <td>{{ f.get("supplier_name") or "—" }}</td>
-      <td class="num">{% if f.get("gross_amount") %}{{ f.get("gross_amount") }} {{ f.get("currency") or "" }}{% else %}—{% endif %}</td>
-      <td>{{ doc.uploaded_at.strftime("%Y-%m-%d %H:%M") }}</td>
-      <td><span class="badge {{ doc.status.value }}">{{ doc.status.value.replace("_", " ")|capitalize }}</span></td>
+      <td>
+        <a class="doc-link" href="/documents/{{ doc.id }}">{{ f.get("supplier_name") or doc.original_filename }}</a>
+        {% if f.get("supplier_name") %}<span class="file">{{ doc.original_filename }}</span>{% endif %}
+      </td>
+      <td class="col-optional">{{ f.get("invoice_number") or "" }}{% if not f.get("invoice_number") %}<span class="missing">missing</span>{% endif %}</td>
+      <td class="col-optional">{{ f.get("invoice_date")|de_date }}</td>
+      <td class="num">{% if f.get("gross_amount") %}{{ f.get("gross_amount")|de_number }} {{ f.get("currency") or "" }}{% endif %}</td>
+      <td><span class="status {{ doc.status.value }}">{{ doc.status|status_label }}</span></td>
+      <td class="col-optional">{{ doc.uploaded_at|de_date }}</td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
 {% else %}
-<p class="muted">No documents{% if status_filter %} with this status{% endif %}.</p>
+<p class="empty">No documents{% if status_filter %} with this status{% endif %}.</p>
 {% endif %}
 {% endblock %}

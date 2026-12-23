@@ -1,118 +1,153 @@
 {% extends "base.html" %}
-{% block title %}{{ doc.original_filename }} · {{ app_name }}{% endblock %}
+{% block title %}{{ (doc.fields or {}).get("supplier_name") or doc.original_filename }} · {{ app_name }}{% endblock %}
 {% block content %}
-<p><a class="back" href="/">← All documents</a></p>
-<h2 style="margin-top:0">#{{ doc.id }} · {{ doc.original_filename }}
-  <span class="badge {{ doc.status.value }}">{{ doc.status.value.replace("_", " ")|capitalize }}</span></h2>
-<p class="muted">
-  Uploaded {{ doc.uploaded_at.strftime("%Y-%m-%d %H:%M") }} UTC
-  {% if doc.processed_at %}· processed {{ doc.processed_at.strftime("%Y-%m-%d %H:%M") }} UTC{% endif %}
-  {% if extraction %}· method <code>{{ extraction.method }}</code>{% endif %}
-</p>
-{% if notice %}<div class="notice ok" role="status">{{ notice }}</div>{% endif %}
-{% if error %}<div class="notice err" role="alert">{{ error }}</div>{% endif %}
+{% set f = doc.fields or {} %}
+{% macro box(name, span, kind="") %}
+  {% set issues_here = field_issues.get(name, []) %}
+  {% set has_error = issues_here|selectattr("severity.value", "equalto", "error")|list %}
+  <div class="box {{ span }} {{ kind }}{% if issues_here %} flagged{% if not has_error %} warn{% endif %}{% endif %}{% if name in errors %} invalid{% endif %}">
+    <label for="f-{{ name }}">{{ field_labels[name] }}</label>
+    <input type="{{ 'date' if name in ('invoice_date', 'due_date') else 'text' }}"
+           id="f-{{ name }}" name="{{ name }}" value="{{ values[name] }}"
+           {% if not editable %}disabled{% endif %}
+           {% if kind and 'amount' in kind %}inputmode="decimal"{% endif %}
+           {% if name == 'currency' %}maxlength="3" placeholder="EUR"{% endif %}
+           {% if name in errors %}aria-invalid="true" aria-describedby="e-{{ name }}"{% endif %}>
+    {% if name in errors %}<span class="field-error" id="e-{{ name }}">{{ errors[name] }}</span>{% endif %}
+    {% for issue in issues_here %}<span class="flag">{{ issue.code.replace("_", " ") }}</span>{% endfor %}
+    {% if extraction and name in extraction.sources %}<span class="quote" title="{{ extraction.sources[name] }}">{{ extraction.sources[name] }}</span>{% endif %}
+  </div>
+{% endmacro %}
 
-<div class="split">
-  <section>
+<a class="back" href="/">All documents</a>
+<div class="doc-title">
+  <h1>{{ f.get("supplier_name") or doc.original_filename }}</h1>
+  <span class="status {{ doc.status.value }}">{{ doc.status|status_label }}</span>
+</div>
+<p class="doc-meta">{{ doc.original_filename }}, uploaded {{ doc.uploaded_at|de_date }} UTC{% if extraction %}, read by <code>{{ extraction.method }}</code>{% endif %}</p>
+
+{% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+{% if error %}<p class="notice err" role="alert">{{ error }}</p>{% endif %}
+
+<div class="workspace">
+  <section class="sheet" aria-label="Original document">
+    {% if decision %}
+    {% set approved = decision.action.value == "approved" %}
+    <div class="stamp {{ 'approved' if approved else 'rejected' }}{% if fresh_decision %} fresh{% endif %}" role="img"
+         aria-label="{{ 'Approved' if approved else 'Rejected' }} by {{ decision.actor }} on {{ decision.at|de_date }}">
+      <span class="stamp-word">{{ "Freigegeben" if approved else "Abgelehnt" }}</span>
+      <span class="stamp-line">{{ decision.actor }}</span>
+      <span class="stamp-line">{{ decision.at.strftime("%d.%m.%Y") }}</span>
+    </div>
+    {% endif %}
     {% if doc.content_type == "application/pdf" %}
-      <iframe class="preview" src="/api/documents/{{ doc.id }}/file" title="Document preview"></iframe>
+      <iframe src="/api/documents/{{ doc.id }}/file#toolbar=0&amp;navpanes=0&amp;view=FitH" title="Document preview: {{ doc.original_filename }}"></iframe>
     {% else %}
-      <img class="preview" src="/api/documents/{{ doc.id }}/file" alt="Document preview">
+      <img src="/api/documents/{{ doc.id }}/file" alt="Document preview: {{ doc.original_filename }}">
     {% endif %}
   </section>
 
-  <section>
-    <h3 style="margin-top:0">Validation</h3>
-    {% if issues %}
-      <ul class="issues">
-        {% for issue in issues %}
-          <li><span class="badge {{ issue.severity.value }}">{{ issue.severity.value }}</span> {{ issue.message }}</li>
-        {% endfor %}
-      </ul>
-    {% elif doc.processed_at %}
-      <p class="notice ok">No issues found.{% if editable %} Values still need human approval.{% endif %}</p>
-    {% else %}
-      <p class="muted">Not processed yet.</p>
+  <div class="review">
+    {% if decision %}
+    <section class="decision {{ decision.action.value }}">
+      <h2>{{ "Approved" if decision.action.value == "approved" else "Rejected" }} by {{ decision.actor }}</h2>
+      <p>{{ decision.at|de_date }} UTC.{% if doc.export_batch_id %} Included in <a href="/exports">export batch {{ doc.export_batch_id }}</a>.{% elif decision.action.value == "approved" %} Waiting for <a href="/exports">export</a>.{% endif %}</p>
+      {% if decision.details and decision.details.reason %}<p>Reason: {{ decision.details.reason }}</p>{% endif %}
+      {% if decision.details and decision.details.comment %}<p>Comment: {{ decision.details.comment }}</p>{% endif %}
+    </section>
     {% endif %}
 
-    <form method="post" action="/documents/{{ doc.id }}/fields">
+    {% if editable or issues %}
+    <section aria-labelledby="checks">
+      <h2 id="checks">{% if issues %}What to check{% else %}Checks{% endif %}</h2>
+      {% if issues %}
+      <ul class="notes">
+        {% for issue in issues %}<li class="{{ issue.severity.value }}"><span class="visually-hidden">{{ issue.severity.value }}: </span>{{ issue.message }}</li>{% endfor %}
+      </ul>
+      {% elif doc.processed_at %}
+      <p class="all-clear">All checks passed. Compare the values with the document, then approve.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    <form method="post" action="/documents/{{ doc.id }}/fields" class="decide" aria-labelledby="sheet-title">
       <input type="hidden" name="version" value="{{ doc.version }}">
-      <h3>Invoice fields</h3>
-      <table>
-        <tbody>
-        {% for name, label in field_labels.items() %}
-          <tr{% if name in errors %} class="invalid"{% endif %}>
-            <th scope="row"><label for="f-{{ name }}">{{ label }}</label></th>
-            <td>
-              <input type="{{ 'date' if name in ('invoice_date', 'due_date') else 'text' }}"
-                     id="f-{{ name }}" name="{{ name }}" value="{{ values[name] }}"
-                     {% if not editable %}disabled{% endif %}
-                     {% if name == 'currency' %}maxlength="3" placeholder="EUR"{% endif %}>
-              {% if name in errors %}<div class="field-error">{{ errors[name] }}</div>{% endif %}
-              {% if extraction and name in extraction.sources %}<div class="source" title="Source line">{{ extraction.sources[name] }}</div>{% endif %}
-            </td>
-            <td>{% for issue in field_issues.get(name, []) %}<span class="badge {{ issue.severity.value }}" title="{{ issue.message }}">{{ issue.code.replace("_", " ") }}</span> {% endfor %}</td>
-          </tr>
-        {% endfor %}
-        </tbody>
-      </table>
+      <h2 id="sheet-title">Invoice fields</h2>
+      <div class="grid-form">
+        {{ box("supplier_name", "span-4") }}
+        {{ box("currency", "span-2 half") }}
+        {{ box("invoice_number", "span-2") }}
+        {{ box("invoice_date", "span-2 half") }}
+        {{ box("due_date", "span-2 half") }}
+        {{ box("net_amount", "span-2 half", "amount") }}
+        {{ box("tax_rate", "span-1 half", "amount") }}
+        {{ box("tax_amount", "span-1 half", "amount") }}
+        {{ box("gross_amount", "span-2", "amount total") }}
+      </div>
 
       {% if editable %}
-      <label class="block{% if 'reviewer' in errors %} invalid{% endif %}">Your name (recorded in the history)
-        <input type="text" name="reviewer" value="{{ reviewer }}" maxlength="100" autocomplete="name">
+      <label class="name{% if 'reviewer' in errors %} invalid{% endif %}">Your name, recorded in the history
+        <input type="text" name="reviewer" value="{{ reviewer }}" maxlength="100" autocomplete="name"
+               {% if 'reviewer' in errors %}aria-invalid="true"{% endif %}>
         {% if 'reviewer' in errors %}<span class="field-error">{{ errors['reviewer'] }}</span>{% endif %}
       </label>
+      <label>Approval comment, optional
+        <input type="text" name="comment" value="{{ comment }}" maxlength="500"></label>
       <div class="actions">
-        <button type="submit">Save corrections</button>
         <button type="submit" class="primary" formaction="/documents/{{ doc.id }}/approve"
                 {% if doc.status.value != "ready_for_review" %}disabled title="Fix all errors and save first"{% endif %}>Approve</button>
-      </div>
-      <label class="block">Approval comment (optional)
-        <input type="text" name="comment" value="{{ comment }}" maxlength="500"></label>
-      <label class="block{% if 'reason' in errors %} invalid{% endif %}">Rejection reason
-        <textarea name="reason" rows="2" maxlength="500">{{ reason }}</textarea>
-        {% if 'reason' in errors %}<span class="field-error">{{ errors['reason'] }}</span>{% endif %}
-      </label>
-      <div class="actions">
-        <button type="submit" class="danger" formaction="/documents/{{ doc.id }}/reject">Reject</button>
+        <button type="submit">Save corrections</button>
         {% if can_reprocess and doc.content_type == "application/pdf" %}
-        <button type="submit" formaction="/documents/{{ doc.id }}/process"
+        <button type="submit" class="quiet" formaction="/documents/{{ doc.id }}/process"
                 onclick="return confirm('Re-run extraction? Current values, including corrections, will be replaced.')">Re-run extraction</button>
         {% endif %}
       </div>
-      <p class="muted">Approval requires no validation errors. There is no login yet: the name is recorded but not verified.</p>
+      {% if doc.status.value != "ready_for_review" %}<p class="hint">Approve is available once all errors are fixed and saved.</p>{% endif %}
+
+      <details class="reject"{% if 'reason' in errors or reason %} open{% endif %}>
+        <summary>Reject this invoice</summary>
+        <label{% if 'reason' in errors %} class="invalid"{% endif %}>Reason for rejection
+          <textarea name="reason" rows="2" maxlength="500"{% if 'reason' in errors %} aria-invalid="true"{% endif %}>{{ reason }}</textarea>
+          {% if 'reason' in errors %}<span class="field-error">{{ errors['reason'] }}</span>{% endif %}
+        </label>
+        <div class="actions">
+          <button type="submit" class="danger" formaction="/documents/{{ doc.id }}/reject">Reject</button>
+        </div>
+      </details>
+      <p class="hint">There is no login yet: the name is recorded but not verified.</p>
       {% endif %}
     </form>
 
-    <h3>History</h3>
-    {% if events %}
-    <ol class="history">
-      {% for event in events %}
-      <li>
-        <strong>{{ event.action.value|capitalize }}</strong>
-        by {{ event.actor }} · {{ event.at.strftime("%Y-%m-%d %H:%M:%S") }} UTC
-        {% if event.to_status %}<span class="muted">→ {{ event.to_status.value.replace("_", " ") }}</span>{% endif %}
+    <section aria-labelledby="history-title">
+      <h2 id="history-title">History</h2>
+      {% if events %}
+      <ol class="timeline">
+        {% for event in events %}
         {% set d = event.details or {} %}
-        {% if d.changes %}
-          <ul>{% for c in d.changes %}<li>{{ field_labels.get(c.field, c.field) }}: <s>{{ c.old if c.old is not none else "empty" }}</s> → {{ c.new if c.new is not none else "empty" }}</li>{% endfor %}</ul>
-        {% endif %}
-        {% if d.reason %}<div>Reason: {{ d.reason }}</div>{% endif %}
-        {% if d.comment %}<div>Comment: {{ d.comment }}</div>{% endif %}
-        {% if d.export_batch_id %}<div>Export batch <a href="/exports">#{{ d.export_batch_id }}</a></div>{% endif %}
-        {% if d.issues %}<div class="muted">Issues: {{ d.issues|join(", ") }}</div>{% endif %}
-      </li>
-      {% endfor %}
-    </ol>
-    {% else %}
-      <p class="muted">No history.</p>
-    {% endif %}
+        <li class="{{ event.action.value }}">
+          <strong>{{ event.action.value|capitalize }}</strong> by {{ event.actor }}
+          <span class="when">{{ event.at.strftime("%d.%m.%Y %H:%M:%S") }} UTC{% if event.to_status %}, now {{ event.to_status|status_label|lower }}{% endif %}</span>
+          {% if d.changes %}
+            <ul>{% for c in d.changes %}<li>{{ field_labels.get(c.field, c.field) }}: <s>{{ c.old if c.old is not none else "empty" }}</s> → {{ c.new if c.new is not none else "empty" }}</li>{% endfor %}</ul>
+          {% endif %}
+          {% if d.reason %}<p class="detail">Reason: {{ d.reason }}</p>{% endif %}
+          {% if d.comment %}<p class="detail">Comment: {{ d.comment }}</p>{% endif %}
+          {% if d.export_batch_id %}<p class="detail">Export batch <a href="/exports">{{ d.export_batch_id }}</a></p>{% endif %}
+          {% if d.issues %}<p class="detail when">Found: {{ d.issues|join(", ")|replace("_", " ") }}</p>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="hint">No history recorded for this document.</p>
+      {% endif %}
+    </section>
 
     {% if doc.extracted_text %}
-    <details style="margin-top:1rem">
-      <summary>Extracted text</summary>
-      <pre class="text">{{ doc.extracted_text }}</pre>
+    <details class="raw">
+      <summary>Text read from the PDF</summary>
+      <pre>{{ doc.extracted_text }}</pre>
     </details>
     {% endif %}
-  </section>
+  </div>
 </div>
 {% endblock %}

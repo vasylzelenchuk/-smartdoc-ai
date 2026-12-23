@@ -1,5 +1,7 @@
 """Server-rendered web UI."""
 
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Annotated, Any
 from urllib.parse import quote, unquote
@@ -13,7 +15,7 @@ from app.config import SettingsDep
 from app.db import SessionDep
 from app.exports import count_pending, create_batch, list_batches
 from app.invoice import FIELD_LABELS, ExtractionResult
-from app.models import Document, DocumentStatus
+from app.models import AuditAction, Document, DocumentStatus
 from app.processing import process_document
 from app.services import intake_document, list_documents, status_counts
 from app.storage import UploadError
@@ -32,6 +34,39 @@ from app.workflow import (
 
 templates = Jinja2Templates(directory=Path(__file__).parent.parent / "templates")
 router = APIRouter(include_in_schema=False)
+
+
+# --- German display formats (the office works with 1.190,00 and 01.12.2026) -------
+
+
+def de_number(value) -> str:
+    if value is None or value == "":
+        return ""
+    try:
+        number = Decimal(str(value))
+    except InvalidOperation:
+        return str(value)
+    return f"{number:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def de_date(value) -> str:
+    if not value:
+        return ""
+    if isinstance(value, str):
+        try:
+            value = date.fromisoformat(value)
+        except ValueError:
+            return value
+    if isinstance(value, datetime):
+        return value.strftime("%d.%m.%Y %H:%M")
+    return value.strftime("%d.%m.%Y")
+
+
+def status_label(status: DocumentStatus) -> str:
+    return status.value.replace("_", " ").capitalize()
+
+
+templates.env.filters.update(de_number=de_number, de_date=de_date, status_label=status_label)
 
 REVIEWER_COOKIE = "smartdoc_reviewer"
 # Notices are chosen by key, so query parameters never inject text into the page.
@@ -61,8 +96,8 @@ async def form_data(request: Request) -> dict[str, str]:
 FormDep = Annotated[dict[str, str], Depends(form_data)]
 
 
-def _base_context(settings) -> dict[str, Any]:
-    return {"app_name": settings.app_name, "version": __version__}
+def _base_context(settings, nav: str = "documents") -> dict[str, Any]:
+    return {"app_name": settings.app_name, "version": __version__, "nav": nav}
 
 
 def _reviewer_from_cookie(request: Request) -> str:
@@ -140,9 +175,28 @@ def upload(
     return RedirectResponse(f"/documents/{document.id}", status_code=status.HTTP_303_SEE_OTHER)
 
 
+AMOUNT_FIELDS = ("net_amount", "tax_rate", "tax_amount", "gross_amount")
+
+
 def _field_display_values(document: Document) -> dict[str, str]:
+    """Form values: amounts in German format (the parser accepts both formats back)."""
     data = current_fields(document).model_dump(mode="json")
-    return {name: "" if data[name] is None else str(data[name]) for name in FIELD_LABELS}
+    return {
+        name: ""
+        if data[name] is None
+        else de_number(data[name])
+        if name in AMOUNT_FIELDS
+        else str(data[name])
+        for name in FIELD_LABELS
+    }
+
+
+def _decision(document: Document):
+    """The approval or rejection event, if the document has a final decision."""
+    for event in reversed(document.events):
+        if event.action in (AuditAction.APPROVED, AuditAction.REJECTED):
+            return event
+    return None
 
 
 def _render_detail(
@@ -190,6 +244,8 @@ def _render_detail(
             "error": error,
             "errors": errors or {},
             "events": document.events,
+            "decision": _decision(document),
+            "fresh_decision": notice in ("approved", "rejected"),
         },
         status_code=status_code,
     )
@@ -328,7 +384,7 @@ def _render_exports(
         request,
         "exports.html",
         {
-            **_base_context(settings),
+            **_base_context(settings, nav="exports"),
             "pending": count_pending(session),
             "batches": list_batches(session),
             "reviewer": reviewer if reviewer is not None else _reviewer_from_cookie(request),
