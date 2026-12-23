@@ -38,7 +38,12 @@ def create_app() -> FastAPI:
     @app.get("/health", tags=["system"])
     def health(settings: SettingsDep) -> dict[str, str]:
         """Liveness check for monitoring and deployment."""
-        return {"status": "ok", "version": __version__, "environment": settings.environment}
+        return {
+            "status": "ok",
+            "version": __version__,
+            "environment": settings.environment,
+            "extractor": settings.extractor,
+        }
 
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
     app.include_router(documents.router)

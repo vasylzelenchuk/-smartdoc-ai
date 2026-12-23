@@ -13,6 +13,7 @@ dependencies = [
     "python-multipart>=0.0.9",
     "alembic>=1.13",
     "pypdf>=5",
+    "anthropic>=2.25,<3",
 ]
 
 [project.optional-dependencies]

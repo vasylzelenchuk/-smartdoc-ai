@@ -360,7 +360,10 @@ If `git push` requests authentication, use a supported secure GitHub authenticat
 - Security limitations to state honestly: no authentication/roles (reviewer name is unverified), no CSRF protection; suitable for local demo only.
 - Phase 5 exists: `ExportBatch` model + `Document.export_batch_id` (migration 0004), `app/exports.py` (batching, CSV German format with formula neutralisation, JSON), `app/routers/exports.py`, `/exports` page, nav links, pending-export hint on dashboard, `docs/API.md`, `scripts/api_demo.sh`, `Dockerfile`, `.dockerignore`. `app.db.alembic_config()` locates migrations via the installed `migrations` package.
 - Checks run (Phase 5): `pytest` (148 passed), `ruff` clean; `scripts/api_demo.sh` ran successfully against a fresh instance; wheel built and installed into a separate venv, app started outside the repo (migrations, upload, pages OK). Docker image NOT built (Docker unavailable).
-- Not implemented yet: webhook, OCR, LLM extractor, authentication/roles, CSRF protection, reopen of final documents, verified Docker deployment, screenshots/demo recording.
+- UI redesign done ("Belegprüfung": document sheet + Kontierungsstempel-style review grid + ink stamp on decisions; `app/static/app.css`).
+- LLM extractor exists (`app/llm_extractor.py`, `ClaudeExtractor`): opt-in via `SMARTDOC_EXTRACTOR=claude`; model `claude-opus-5-6`, effort `medium`, structured output (JSON schema, nullable strings, then typed/validated locally), `fallbacks="default"` with beta `server-side-fallback-2026-07-01`, SDK `anthropic` 2.25. Sends the whole file (PDF document block or image block). Prompt forbids calculating/correcting values. Pipeline (`app/processing.py`) falls back to rules with a warning if the API fails and a text layer exists. Tests use a fake client; conftest forces `SMARTDOC_EXTRACTOR=rules`.
+- NOT yet verified against the live API (no credentials on the dev machine at implementation time). Owner must sign in (`ant auth login`) or set `ANTHROPIC_API_KEY`; a live run costs money and needs the owner's approval.
+- Not implemented yet: webhook, authentication/roles, CSRF protection, reopen of final documents, verified Docker deployment, screenshots/demo recording, rules-vs-Claude comparison on a sample set.
 
 ### Still unknown
 - The employer's exact internal processes, systems, or data requirements.

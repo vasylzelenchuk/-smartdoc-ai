@@ -2,11 +2,18 @@
 
 import logging
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from app.extractors import InvoiceExtractor, RuleBasedExtractor
+from app.config import get_settings
+from app.extractors import (
+    ExtractionError,
+    ExtractionInput,
+    InvoiceExtractor,
+    RuleBasedExtractor,
+)
 from app.models import AuditAction, Document, DocumentStatus
 from app.pdf_text import TextExtractionError, extract_pdf_text
 from app.validation import Issue, Severity, has_errors, validate_invoice
@@ -28,7 +35,20 @@ class ProcessingNotAllowedError(WorkflowError):
 
 
 def default_extractor() -> InvoiceExtractor:
+    """The extractor chosen in settings (SMARTDOC_EXTRACTOR=rules|claude)."""
+    settings = get_settings()
+    if settings.extractor == "claude":
+        return _claude_extractor(
+            settings.claude_model, settings.claude_effort, settings.claude_timeout_seconds
+        )
     return RuleBasedExtractor()
+
+
+@lru_cache
+def _claude_extractor(model: str, effort: str, timeout: float) -> InvoiceExtractor:
+    from app.llm_extractor import ClaudeExtractor  # SDK only needed when enabled
+
+    return ClaudeExtractor(model=model, effort=effort, timeout=timeout)
 
 
 def process_document(
@@ -54,30 +74,65 @@ def process_document(
     transition(document, DocumentStatus.PROCESSING)
     session.commit()
 
+    path = upload_dir / document.stored_filename
+    is_pdf = document.content_type == "application/pdf"
     issues: list[Issue] = []
     text = ""
     extraction = None
     try:
-        if document.content_type == "application/pdf":
-            text = extract_pdf_text(upload_dir / document.stored_filename)
-            if len(text.strip()) < MIN_TEXT_CHARS:
-                issues.append(
-                    _failure(
-                        "no_text_layer",
-                        "The PDF has no text layer (scanned document?). OCR is not available yet; "
-                        "enter the values manually.",
-                    )
+        if is_pdf:
+            try:
+                text = extract_pdf_text(path)
+            except TextExtractionError as exc:
+                if not extractor.reads_files:
+                    raise
+                logger.info(
+                    "No text layer for document %s (%s); the extractor reads the file",
+                    document.id,
+                    exc,
                 )
+        has_text = len(text.strip()) >= MIN_TEXT_CHARS
+        source = ExtractionInput(text=text, file_path=path, content_type=document.content_type)
+
+        result = None
+        if extractor.reads_files:
+            try:
+                result = extractor.extract(source)
+            except ExtractionError as exc:
+                if has_text:
+                    # Keep the document moving: fall back to the local rules.
+                    issues.append(
+                        Issue(
+                            code="ai_extraction_failed",
+                            severity=Severity.WARNING,
+                            message=f"{exc} The values were read with the built-in rules instead.",
+                        )
+                    )
+                    result = RuleBasedExtractor().extract(source)
+                else:
+                    issues.append(
+                        _failure("ai_extraction_failed", f"{exc} Enter the values manually.")
+                    )
+        elif has_text:
+            result = extractor.extract(source)
+        elif is_pdf:
+            issues.append(
+                _failure(
+                    "no_text_layer",
+                    "The PDF has no text layer (scanned document?). The built-in rules cannot "
+                    "read it; enter the values manually or enable the Claude extractor.",
+                )
+            )
         else:
             issues.append(
                 _failure(
                     "ocr_not_available",
-                    "Images need OCR, which is not available yet; enter the values manually.",
+                    "The built-in rules cannot read images; enter the values manually or enable "
+                    "the Claude extractor.",
                 )
             )
 
-        if not issues:
-            result = extractor.extract(text)
+        if result is not None:
             extraction = result.model_dump(mode="json")
             issues.extend(validate_invoice(result.fields))
     except TextExtractionError as exc:

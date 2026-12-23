@@ -85,8 +85,9 @@ def test_reprocess_refused_for_final_status(client):
 def test_unexpected_extractor_error_is_recorded(client, monkeypatch):
     class Broken:
         name = "broken"
+        reads_files = False
 
-        def extract(self, text):
+        def extract(self, source):
             raise RuntimeError("boom")
 
     monkeypatch.setattr("app.processing.default_extractor", lambda: Broken())

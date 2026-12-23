@@ -1,13 +1,15 @@
 """Invoice field extraction.
 
-Extractors share one interface so the rule-based implementation can later be
-replaced or complemented by an LLM-based one without changing the pipeline.
-Every result is validated by `app.validation` and reviewed by a human.
+Extractors share one interface: the deterministic rule-based extractor here and the
+LLM-based one in `app.llm_extractor`. Whatever produced the values, they are validated
+by `app.validation` and reviewed by a human.
 """
 
 import re
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 from typing import Protocol
 
 from pydantic import ValidationError
@@ -15,10 +17,25 @@ from pydantic import ValidationError
 from app.invoice import ExtractionResult, InvoiceFields
 
 
+@dataclass(frozen=True)
+class ExtractionInput:
+    """What an extractor may look at: the PDF text layer and the stored file itself."""
+
+    text: str  # empty for images and scanned PDFs
+    file_path: Path
+    content_type: str
+
+
+class ExtractionError(RuntimeError):
+    """Extraction could not produce a result; the message is safe to show to users."""
+
+
 class InvoiceExtractor(Protocol):
     name: str
+    # True if the extractor reads the file itself (works without a text layer).
+    reads_files: bool
 
-    def extract(self, text: str) -> ExtractionResult: ...
+    def extract(self, source: ExtractionInput) -> ExtractionResult: ...
 
 
 # --- value parsers ---------------------------------------------------------------
@@ -125,8 +142,12 @@ class RuleBasedExtractor:
     """Deterministic, offline extraction using label patterns for German and English invoices."""
 
     name = "rule_based_v1"
+    reads_files = False
 
-    def extract(self, text: str) -> ExtractionResult:
+    def extract(self, source: ExtractionInput) -> ExtractionResult:
+        return self.extract_text(source.text)
+
+    def extract_text(self, text: str) -> ExtractionResult:
         lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
         values: dict[str, object] = {}
         sources: dict[str, str] = {}

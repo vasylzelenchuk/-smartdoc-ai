@@ -24,7 +24,7 @@
   <h1>{{ f.get("supplier_name") or doc.original_filename }}</h1>
   <span class="status {{ doc.status.value }}">{{ doc.status|status_label }}</span>
 </div>
-<p class="doc-meta">{{ doc.original_filename }}, uploaded {{ doc.uploaded_at|de_date }} UTC{% if extraction %}, read by <code>{{ extraction.method }}</code>{% endif %}</p>
+<p class="doc-meta">{{ doc.original_filename }}, uploaded {{ doc.uploaded_at|de_date }} UTC{% if extraction %}, read by {% if extraction.usage %}Claude ({{ extraction.usage.model }}, {{ "{:,}".format(extraction.usage.input_tokens).replace(",", ".") }} tokens in, {{ "{:,}".format(extraction.usage.output_tokens).replace(",", ".") }} out){% else %}the built-in rules{% endif %}{% endif %}</p>
 
 {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
 {% if error %}<p class="notice err" role="alert">{{ error }}</p>{% endif %}

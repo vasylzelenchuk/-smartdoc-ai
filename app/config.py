@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     max_upload_mb: int = Field(default=10, gt=0, le=100)
     # Empty means: SQLite file inside data_dir.
     database_url: str = ""
+    # "rules": local, deterministic extraction (default).
+    # "claude": send the document to the Claude API (needs credentials; data leaves the machine).
+    extractor: Literal["rules", "claude"] = "rules"
+    claude_model: str = "claude-opus-5-6"
+    claude_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+    claude_timeout_seconds: float = Field(default=90, gt=0, le=600)
 
     @property
     def upload_dir(self) -> Path:

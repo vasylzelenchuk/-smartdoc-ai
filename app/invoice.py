@@ -2,6 +2,7 @@
 
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -37,3 +38,5 @@ class ExtractionResult(BaseModel):
     fields: InvoiceFields
     # Field name -> the source text line the value was read from (for reviewer traceability).
     sources: dict[str, str] = Field(default_factory=dict)
+    # LLM extractors: model that answered and token usage (for cost transparency).
+    usage: dict[str, Any] | None = None

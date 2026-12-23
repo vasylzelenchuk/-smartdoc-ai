@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+- Optional Claude extractor (`SMARTDOC_EXTRACTOR=claude`, `app/llm_extractor.py`): sends the
+  PDF or image to Claude (`claude-opus-5-6`), schema-constrained JSON output with source
+  quotes, server-side refusal fallback, readable API error messages, token usage stored per
+  document. Reads scanned PDFs and images. Falls back to the rules with a warning when the
+  API fails. Extractor interface now receives the file as well as the text layer.
+- 20 tests for the Claude extractor using a fake client (no network calls in tests).
+
 ### Changed
 - New visual design ("Belegprüfung"): the document is shown as a sheet on a desk next to a
   review sheet modelled on a paper Kontierungsstempel; approval and rejection leave an ink

@@ -11,6 +11,7 @@ AI-assisted invoice and document processing with deterministic validation and hu
 - Python 3.11+, FastAPI, Pydantic Settings
 - SQLite via SQLAlchemy 2 (file in `data/`), schema managed by Alembic (migrated on startup)
 - pypdf for PDF text extraction
+- Optional: Claude (Anthropic API, `anthropic` SDK) for field extraction from PDFs and images
 - Server-rendered UI with Jinja2 templates
 - pytest and ruff
 
@@ -64,8 +65,37 @@ uploaded → processing → needs_review ⇄ ready_for_review → approved
 approved → export batch (CSV / JSON)
 ```
 
-The extractor sits behind a small interface (`app/extractors.py`), so an LLM-based
-extractor can be added without changing validation or the workflow.
+## AI extraction with Claude (optional)
+
+By default fields are read by local, deterministic rules. With `SMARTDOC_EXTRACTOR=claude`
+the uploaded PDF or image is sent to Claude (`claude-opus-5-6` by default), which returns the
+fields as schema-constrained JSON together with the quoted source text. This also covers
+scanned PDFs and photos, which the rules cannot read.
+
+The responsibilities stay separated:
+
+1. **Claude proposes** values. It is instructed to copy printed values and never calculate
+   or correct them, so arithmetic errors on the invoice stay visible.
+2. **Deterministic rules check** them (`app/validation.py`): totals, tax rate, dates, required
+   fields.
+3. **A person decides**: nothing is approved automatically.
+
+If the API is unavailable (no credentials, network, rate limit, refusal), text PDFs fall back
+to the rules with a visible warning; images go to manual entry. Token usage is stored per
+document and shown on the document page.
+
+Setup:
+
+```bash
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+echo "SMARTDOC_EXTRACTOR=claude" >> .env   # then restart the server
+```
+
+Data protection: in this mode the whole document leaves the machine. Use synthetic documents
+only; real client documents would need a data processing agreement and the client's consent.
+Claude Opus 5.6 requires the Anthropic organization to use 30-day data retention (not zero
+data retention). If the model declines a request, the API retries on Anthropic's default
+fallback model (`fallbacks: "default"`).
 
 ## Sample documents
 
@@ -135,12 +165,15 @@ ruff format --check .
 ## Data and privacy
 
 Use synthetic sample documents only. Do not commit `.env`, API keys or real customer documents.
-Processing currently runs fully locally; no document data is sent to external services.
+With the default rule-based extractor, processing runs fully locally. With
+`SMARTDOC_EXTRACTOR=claude`, each uploaded file is sent to the Anthropic API.
 
 ## Known limitations
 
-- No OCR: scanned PDFs and images go to *Needs review* for manual entry.
+- Without the Claude extractor, scanned PDFs and images go to *Needs review* for manual entry.
 - Rule-based extraction covers common German/English label layouts, not every invoice format.
+- The Claude extractor has been tested with a fake API client; see `PROJECT_CONTEXT.md` for
+  whether a live run has been done.
 - Processing runs synchronously during upload.
 - No login: the reviewer name is recorded in the history but not verified. No roles or
   permissions, no CSRF protection; run it locally or behind an authenticating proxy only.

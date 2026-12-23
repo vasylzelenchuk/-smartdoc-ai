@@ -20,6 +20,8 @@ def client(monkeypatch, data_dir):
     monkeypatch.setenv("SMARTDOC_DATA_DIR", str(data_dir))
     monkeypatch.setenv("SMARTDOC_MAX_UPLOAD_MB", "1")
     monkeypatch.delenv("SMARTDOC_DATABASE_URL", raising=False)
+    # Never call the real Claude API from tests, even if .env enables it.
+    monkeypatch.setenv("SMARTDOC_EXTRACTOR", "rules")
     get_settings.cache_clear()
     with TestClient(create_app()) as test_client:
         yield test_client

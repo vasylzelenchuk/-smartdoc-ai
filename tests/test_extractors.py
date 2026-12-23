@@ -56,7 +56,7 @@ USt-IdNr.: DE123456789
 
 
 def test_extracts_german_invoice():
-    result = RuleBasedExtractor().extract(GERMAN_INVOICE)
+    result = RuleBasedExtractor().extract_text(GERMAN_INVOICE)
     fields = result.fields
     assert fields.supplier_name == "Muster Bürobedarf GmbH"
     assert fields.invoice_number == "RE-2026/0042"
@@ -82,7 +82,7 @@ VAT 20% 300.00 GBP
 Total 1,800.00 GBP
 VAT ID: GB123456789
 """
-    fields = RuleBasedExtractor().extract(text).fields
+    fields = RuleBasedExtractor().extract_text(text).fields
     assert fields.invoice_number == "INV-881"
     assert fields.net_amount == Decimal("1500.00")
     assert fields.tax_amount == Decimal("300.00")
@@ -92,26 +92,26 @@ VAT ID: GB123456789
 
 def test_label_and_value_on_separate_lines():
     text = "ACME GmbH\nRechnungsnummer:\nR-77\nRechnungsdatum:\n03.03.2026\nGesamtbetrag 10,00 EUR"
-    fields = RuleBasedExtractor().extract(text).fields
+    fields = RuleBasedExtractor().extract_text(text).fields
     assert fields.invoice_number == "R-77"
     assert fields.invoice_date == date(2026, 3, 3)
 
 
 def test_net_total_is_not_taken_as_gross():
     text = "X GmbH\nGesamt netto 100,00 EUR\nMwSt 19% 19,00 EUR\nGesamt brutto 119,00 EUR"
-    fields = RuleBasedExtractor().extract(text).fields
+    fields = RuleBasedExtractor().extract_text(text).fields
     assert fields.net_amount == Decimal("100.00")
     assert fields.gross_amount == Decimal("119.00")
 
 
 def test_unrecognised_text_returns_empty_fields():
-    fields = RuleBasedExtractor().extract("lorem ipsum\n12345").fields
+    fields = RuleBasedExtractor().extract_text("lorem ipsum\n12345").fields
     assert fields.invoice_number is None and fields.gross_amount is None
 
 
 def test_tax_rate_is_not_read_from_part_of_a_number():
     text = "X GmbH\nRechnungsnummer: A-1\nMwSt 150 % 10,00 EUR\nGesamtbetrag 20,00 EUR"
-    fields = RuleBasedExtractor().extract(text).fields
+    fields = RuleBasedExtractor().extract_text(text).fields
     assert fields.tax_rate is None
     assert fields.gross_amount == Decimal("20.00")
 
