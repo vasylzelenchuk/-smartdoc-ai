@@ -18,7 +18,7 @@
 - **Primary branch:** `main`
 - **Tracking branch:** `origin/main`
 - **Repository starting point (as reported):** one `Initial commit` containing `README.md`.
-- **Last confirmed Git state (2026-12-23):** `main` matched `origin/main`; working tree clean; `git pull` reported up to date.
+- **Current state (2026-12-23):** Phase 1 skeleton implemented (FastAPI app, `/health`, start page, settings, 4 passing tests). See section 14.
 
 ## 2. Target role and portfolio strategy
 
@@ -140,7 +140,14 @@ This workflow is a proposed product design, not a description of already impleme
 
 ## 6. Suggested technical direction
 
-**Important:** The actual technology stack has not yet been confirmed by inspecting the repository. Treat this section as a recommendation to evaluate, not as a statement about existing code. Before installing dependencies or restructuring files, inspect the current repository and agree on the stack.
+**Decided (2026-12-23):** the owner delegated the stack choice to the AI assistant. Chosen:
+
+- **Backend:** Python 3.11+ (developed on 3.14) + FastAPI, settings via `pydantic-settings` (`SMARTDOC_*` env vars).
+- **UI:** server-rendered Jinja2 templates instead of a separate React app. Reason: one codebase and one deployable unit, faster delivery of a complete vertical slice; a SPA can be added later if the UI outgrows templates.
+- **Database (from Phase 2):** SQLite via SQLAlchemy; PostgreSQL later if needed.
+- **Tooling:** pytest, ruff, `pyproject.toml`, local `.venv`.
+
+The table below is the original candidate list, kept for reference.
 
 A pragmatic portfolio stack could be:
 
@@ -235,18 +242,18 @@ Do not overwrite an existing `README.md` until its current contents have been re
 ## 11. Roadmap
 
 ### Phase 0 — Repository and requirements
-- [ ] Inspect all existing files and current Git status.
-- [ ] Review the existing README before changing it.
+- [x] Inspect all existing files and current Git status.
+- [x] Review the existing README before changing it.
 - [ ] Confirm the product use case and MVP boundaries.
-- [ ] Select the stack based on the actual repository and development environment.
-- [ ] Record initial architecture and decisions.
+- [x] Select the stack based on the actual repository and development environment.
+- [x] Record initial architecture and decisions (section 6).
 
 ### Phase 1 — Working application skeleton
-- [ ] Create the minimum project structure.
-- [ ] Add configuration and environment-variable handling.
-- [ ] Add a health-check endpoint.
-- [ ] Add a minimal UI or API client.
-- [ ] Add basic automated tests and run instructions.
+- [x] Create the minimum project structure.
+- [x] Add configuration and environment-variable handling.
+- [x] Add a health-check endpoint.
+- [x] Add a minimal UI or API client.
+- [x] Add basic automated tests and run instructions.
 
 ### Phase 2 — Document intake
 - [ ] Implement safe PDF/image upload.
@@ -339,24 +346,23 @@ If `git push` requests authentication, use a supported secure GitHub authenticat
 - The target vacancy is Business Automation Specialist in Dresden.
 - The supplied vacancy text emphasizes automation, internal apps, AI-assisted/agentic coding, APIs, process analysis, collaboration, and iterative improvement.
 
-### Not yet verified
-- The current full repository file tree and contents of `README.md`.
-- Whether any application code or dependencies have since been added.
-- The actual technology stack.
-- Whether a database, frontend, backend, or AI provider has been selected.
-- Whether any feature, test, or deployment exists.
+### Verified by inspecting the repository (2026-12-23)
+- Phase 1 skeleton exists: `app/main.py` (FastAPI, `/health`, `/` start page, `/docs` outside production), `app/config.py` (settings), `app/templates/`, `tests/` (4 tests, all passing), `pyproject.toml`, `.env.example`, `.gitignore`, `CHANGELOG.md`.
+- Checks run: `pytest` (4 passed), `ruff check`, `ruff format --check` (clean); manual `uvicorn` smoke test of `/health` and `/`.
+- Not implemented yet: upload, storage, database, extraction, validation, review, dashboard, AI provider, Docker/deployment.
+
+### Still unknown
 - The employer's exact internal processes, systems, or data requirements.
+- Which AI provider will be used for extraction.
 
 **Next AI assistant must inspect the repository before treating any planned feature or proposed technology as implemented.**
 
 ## 15. Immediate next actions
 
-1. Inspect the repository and existing README.
-2. Confirm whether the repository is still only the initial README or has changed.
-3. Agree on the actual MVP and stack before scaffolding.
-4. Implement one complete vertical slice: sample invoice upload → extraction → validation → human review → status update.
-5. Add tests and document the result.
-6. Keep this file accurate as the project evolves.
+1. Phase 2: safe PDF/image upload with type/size validation, SQLite persistence, document list page.
+2. Implement one complete vertical slice: sample invoice upload → extraction → validation → human review → status update.
+3. Add tests and document the result.
+4. Keep this file accurate as the project evolves.
 
 ---
 
