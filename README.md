@@ -2,8 +2,8 @@
 
 AI-assisted invoice and document processing with deterministic validation and human review.
 
-> **Status:** early development. Upload, text extraction from PDFs, rule-based invoice field
-> extraction and validation work. Human review/approval and corrections are planned; see
+> **Status:** MVP workflow works end to end: upload → text and field extraction → validation →
+> human review (corrections, approve/reject) → audit history. Not production-ready; see
 > [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md) for scope and roadmap.
 
 ## Stack
@@ -21,7 +21,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 cp .env.example .env        # optional; defaults work without it
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --reload-dir app --reload-dir migrations
 ```
 
 Then open <http://127.0.0.1:8000> (start page), <http://127.0.0.1:8000/health>
@@ -45,6 +45,20 @@ and <http://127.0.0.1:8000/docs> (API documentation).
   4. the document goes to **Ready for review** (no errors) or **Needs review** (errors,
      no text layer, image without OCR). Nothing is approved automatically.
 - Document page: file preview next to the extracted fields, issues and extracted text.
+- **Human review:** the reviewer corrects values in place (German or English number formats,
+  re-validated on save), then approves or rejects with a reason. Approval is only possible
+  without validation errors and without unsaved edits. Approved and rejected documents are final.
+- **Status transitions** are enforced on the server (`app/workflow.py`) for web and API alike.
+- **Audit history:** upload, processing, every correction (old → new value), approval and
+  rejection, with time and reviewer name. The original extractor output is kept unchanged.
+- **Concurrent edits:** each document has a version; a change based on an outdated version is
+  refused with a clear message instead of silently overwriting someone else's work.
+- **Dashboard:** counts per status, list filtered by status, supplier and gross amount.
+
+```text
+uploaded → processing → needs_review ⇄ ready_for_review → approved
+                              └──────────────┴──────────→ rejected (reason required)
+```
 
 The extractor sits behind a small interface (`app/extractors.py`), so an LLM-based
 extractor can be added without changing validation or the workflow.
@@ -63,7 +77,13 @@ the start page to see each outcome. Regenerate with `python scripts/make_samples
 | `POST` | `/api/documents` | Upload a file (multipart field `file`); `201`, `409` duplicate, `422` invalid |
 | `GET` | `/api/documents` | List documents, newest first |
 | `GET` | `/api/documents/{id}` | Document with extracted fields and issues |
-| `POST` | `/api/documents/{id}/process` | Re-run extraction and validation |
+| `GET` | `/api/documents?status=…` | Filter the list by status |
+| `GET` | `/api/documents/stats` | Number of documents per status |
+| `GET` | `/api/documents/{id}/history` | Audit trail |
+| `PATCH` | `/api/documents/{id}/fields` | Correct values (`reviewer`, `version`, `fields`) |
+| `POST` | `/api/documents/{id}/approve` | Approve (`reviewer`, `version`, optional `comment`) |
+| `POST` | `/api/documents/{id}/reject` | Reject (`reviewer`, `version`, `reason`) |
+| `POST` | `/api/documents/{id}/process` | Re-run extraction (replaces corrections) |
 | `GET` | `/api/documents/{id}/file` | View the stored file |
 
 Example:
@@ -98,3 +118,6 @@ Processing currently runs fully locally; no document data is sent to external se
 - No OCR: scanned PDFs and images go to *Needs review* for manual entry.
 - Rule-based extraction covers common German/English label layouts, not every invoice format.
 - Processing runs synchronously during upload.
+- No login: the reviewer name is recorded in the history but not verified. No roles or
+  permissions, no CSRF protection; run it locally or behind an authenticating proxy only.
+- Approved/rejected documents cannot be reopened.

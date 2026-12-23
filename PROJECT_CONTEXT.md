@@ -18,7 +18,7 @@
 - **Primary branch:** `main`
 - **Tracking branch:** `origin/main`
 - **Repository starting point (as reported):** one `Initial commit` containing `README.md`.
-- **Current state (2026-12-23):** Phases 1–3 implemented (skeleton; document intake; text + rule-based field extraction and validation; 93 passing tests). See section 14.
+- **Current state (2026-12-23):** Phases 1–4 implemented (skeleton; intake; extraction + validation; human review workflow with audit history; 132 passing tests). See section 14.
 
 ## 2. Target role and portfolio strategy
 
@@ -270,11 +270,11 @@ Do not overwrite an existing `README.md` until its current contents have been re
 - [x] Handle low-confidence or failed extraction explicitly.
 
 ### Phase 4 — Human review and workflow
-- [ ] Build the review screen.
-- [ ] Allow corrections to extracted values.
-- [ ] Implement status transitions.
-- [ ] Record review actions and timestamps.
-- [ ] Add a status dashboard.
+- [x] Build the review screen.
+- [x] Allow corrections to extracted values.
+- [x] Implement status transitions.
+- [x] Record review actions and timestamps.
+- [x] Add a status dashboard.
 
 ### Phase 5 — Integration and demonstration
 - [ ] Add a simple CSV/JSON export or webhook.
@@ -354,7 +354,11 @@ If `git push` requests authentication, use a supported secure GitHub authenticat
 - Statuses now include `ready_for_review` (no errors, still needs human approval) in addition to `needs_review`.
 - Checks run (Phase 3): `pytest` (93 passed), `ruff check`, `ruff format --check` (clean); manual smoke test on a separate instance: all 4 samples via web form reach the expected status; owner's dev DB migrated to revision 0002.
 - Decision: no LLM provider yet. Extraction is fully local; an LLM extractor needs the owner's choice of provider, an API key, and a decision on what data may be sent externally.
-- Not implemented yet: review screen with corrections, approve/reject transitions, audit history, dashboard, OCR, LLM extractor, Docker/deployment.
+- Phase 4 (review workflow) exists: `app/workflow.py` (`ALLOWED_TRANSITIONS`, `correct_fields`, `approve`, `reject`, form parsing, reviewer-name check, version check), `AuditEvent` model + `Document.fields` (current values; `extraction` keeps original output) + `Document.version` (SQLAlchemy optimistic locking), migration 0003, API endpoints (`PATCH /fields`, `/approve`, `/reject`, `/history`, `/stats`, `?status=`), review form + history + dashboard in templates.
+- Rules decided: approval only from `ready_for_review` and only if stored values re-validate without errors; web approval refused if the form has unsaved edits; rejection needs a reason; approved/rejected are final (no reopen yet); re-processing replaces corrections and is audited.
+- Checks run (Phase 4): `pytest` (132 passed), `ruff check`, `ruff format --check` (clean); manual smoke test on a separate instance (missing name 422, save 303 → ready_for_review, stale version 409, approve 303, history shows old → new, dashboard counts); owner's dev DB migrated to 0003 with existing document's fields backfilled.
+- Security limitations to state honestly: no authentication/roles (reviewer name is unverified), no CSRF protection; suitable for local demo only.
+- Not implemented yet: CSV/JSON export or webhook, OCR, LLM extractor, authentication, reopen of final documents, Docker/deployment.
 
 ### Still unknown
 - The employer's exact internal processes, systems, or data requirements.
@@ -364,7 +368,7 @@ If `git push` requests authentication, use a supported secure GitHub authenticat
 
 ## 15. Immediate next actions
 
-1. Phase 4: review screen — edit extracted values (re-validated on save), approve/reject with reason, validated status transitions, audit history.
+1. Phase 5: export of approved invoices (CSV/JSON) as the integration point, API examples, Docker setup; then decide on LLM extractor.
 2. Implement one complete vertical slice: sample invoice upload → extraction → validation → human review → status update.
 3. Add tests and document the result.
 4. Keep this file accurate as the project evolves.

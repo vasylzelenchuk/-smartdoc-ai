@@ -7,17 +7,23 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.extractors import InvoiceExtractor, RuleBasedExtractor
-from app.models import Document, DocumentStatus
+from app.models import AuditAction, Document, DocumentStatus
 from app.pdf_text import TextExtractionError, extract_pdf_text
 from app.validation import Issue, Severity, has_errors, validate_invoice
+from app.workflow import (
+    ALLOWED_TRANSITIONS,
+    SYSTEM_ACTOR,
+    WorkflowError,
+    check_version,
+    record,
+    transition,
+)
 
 logger = logging.getLogger(__name__)
 MIN_TEXT_CHARS = 20
-# Statuses after which automatic re-processing would overwrite human decisions (Phase 4).
-FINAL_STATUSES = {DocumentStatus.APPROVED, DocumentStatus.REJECTED}
 
 
-class ProcessingNotAllowedError(RuntimeError):
+class ProcessingNotAllowedError(WorkflowError):
     pass
 
 
@@ -30,15 +36,22 @@ def process_document(
     session: Session,
     upload_dir: Path,
     extractor: InvoiceExtractor | None = None,
+    actor: str = SYSTEM_ACTOR,
+    expected_version: int | None = None,
 ) -> Document:
     """Run the pipeline and store the result. Never raises for document problems:
-    failures are recorded as issues and the document goes to human review."""
-    if document.status in FINAL_STATUSES:
+    failures are recorded as issues and the document goes to human review.
+
+    Re-processing replaces the current field values, including reviewer corrections.
+    """
+    check_version(document, expected_version)
+    if DocumentStatus.PROCESSING not in ALLOWED_TRANSITIONS[document.status]:
         raise ProcessingNotAllowedError(
             f"Document is already {document.status.value}; it cannot be re-processed."
         )
     extractor = extractor or default_extractor()
-    document.status = DocumentStatus.PROCESSING
+    from_status = document.status
+    transition(document, DocumentStatus.PROCESSING)
     session.commit()
 
     issues: list[Issue] = []
@@ -75,13 +88,22 @@ def process_document(
 
     document.extracted_text = text or None
     document.extraction = extraction
+    document.fields = extraction["fields"] if extraction else None
     document.issues = [issue.model_dump(mode="json") for issue in issues]
     document.processed_at = datetime.now(UTC)
-    document.status = (
+    transition(
+        document,
         DocumentStatus.NEEDS_REVIEW
         if extraction is None or has_errors(issues)
-        else DocumentStatus.READY_FOR_REVIEW
+        else DocumentStatus.READY_FOR_REVIEW,
     )
+    details = {
+        "method": extraction["method"] if extraction else None,
+        "issues": [issue.code for issue in issues],
+    }
+    if from_status != DocumentStatus.UPLOADED:
+        details["reprocessed_from"] = from_status.value
+    record(session, document, actor, AuditAction.PROCESSED, from_status, details)
     session.commit()
     return document
 

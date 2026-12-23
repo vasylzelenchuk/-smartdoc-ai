@@ -10,19 +10,29 @@
   </form>
 </section>
 
-<h2>Documents ({{ documents|length }})</h2>
+<nav class="stats" aria-label="Documents by status">
+  <a class="stat{% if not status_filter %} active{% endif %}" href="/">
+    <strong>{{ counts.values()|sum }}</strong>All</a>
+  {% for st in status_order %}{% if counts[st] or st.value in ("needs_review", "ready_for_review", "approved", "rejected") %}
+  <a class="stat {{ st.value }}{% if status_filter == st %} active{% endif %}" href="/?status={{ st.value }}">
+    <strong>{{ counts[st] }}</strong>{{ st.value.replace("_", " ")|capitalize }}</a>
+  {% endif %}{% endfor %}
+</nav>
+
+<h2>{% if status_filter %}{{ status_filter.value.replace("_", " ")|capitalize }}{% else %}All documents{% endif %} ({{ documents|length }})</h2>
 {% if documents %}
 <table>
   <thead>
-    <tr><th>#</th><th>File</th><th>Type</th><th class="num">Size</th><th>Uploaded (UTC)</th><th>Status</th></tr>
+    <tr><th>#</th><th>File</th><th>Supplier</th><th class="num">Gross</th><th>Uploaded (UTC)</th><th>Status</th></tr>
   </thead>
   <tbody>
     {% for doc in documents %}
+    {% set f = doc.fields or {} %}
     <tr>
       <td>{{ doc.id }}</td>
       <td><a href="/documents/{{ doc.id }}">{{ doc.original_filename }}</a></td>
-      <td>{{ {"application/pdf": "PDF", "image/png": "PNG", "image/jpeg": "JPEG"}.get(doc.content_type, doc.content_type) }}</td>
-      <td class="num">{{ "%.1f"|format(doc.size_bytes / 1024) }} KB</td>
+      <td>{{ f.get("supplier_name") or "—" }}</td>
+      <td class="num">{% if f.get("gross_amount") %}{{ f.get("gross_amount") }} {{ f.get("currency") or "" }}{% else %}—{% endif %}</td>
       <td>{{ doc.uploaded_at.strftime("%Y-%m-%d %H:%M") }}</td>
       <td><span class="badge {{ doc.status.value }}">{{ doc.status.value.replace("_", " ")|capitalize }}</span></td>
     </tr>
@@ -30,6 +40,6 @@
   </tbody>
 </table>
 {% else %}
-<p class="muted">No documents yet.</p>
+<p class="muted">No documents{% if status_filter %} with this status{% endif %}.</p>
 {% endif %}
 {% endblock %}

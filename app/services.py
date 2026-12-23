@@ -1,13 +1,14 @@
 """Document intake: shared by the JSON API and the web UI."""
 
 from fastapi import UploadFile
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
-from app.models import Document
+from app.models import AuditAction, Document, DocumentStatus
 from app.processing import process_document
 from app.storage import UploadError, save_upload
+from app.workflow import SYSTEM_ACTOR, record
 
 
 class DuplicateDocumentError(UploadError):
@@ -38,6 +39,14 @@ def intake_document(upload: UploadFile, session: Session, settings: Settings) ->
         sha256=stored.sha256,
     )
     session.add(document)
+    record(
+        session,
+        document,
+        SYSTEM_ACTOR,
+        AuditAction.UPLOADED,
+        None,
+        {"filename": stored.original_filename, "size_bytes": stored.size_bytes},
+    )
     try:
         session.commit()
     except Exception:
@@ -50,5 +59,15 @@ def intake_document(upload: UploadFile, session: Session, settings: Settings) ->
     return process_document(document, session, settings.upload_dir)
 
 
-def list_documents(session: Session) -> list[Document]:
-    return list(session.scalars(select(Document).order_by(Document.uploaded_at.desc())))
+def list_documents(session: Session, status: DocumentStatus | None = None) -> list[Document]:
+    query = select(Document).order_by(Document.uploaded_at.desc(), Document.id.desc())
+    if status is not None:
+        query = query.where(Document.status == status)
+    return list(session.scalars(query))
+
+
+def status_counts(session: Session) -> dict[DocumentStatus, int]:
+    rows = session.execute(select(Document.status, func.count()).group_by(Document.status))
+    counts = dict.fromkeys(DocumentStatus, 0)
+    counts.update({status: count for status, count in rows})
+    return counts

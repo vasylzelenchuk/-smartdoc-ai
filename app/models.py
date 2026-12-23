@@ -3,8 +3,8 @@
 import enum
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, DateTime, Enum, Integer, String, Text, TypeDecorator
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import JSON, DateTime, Enum, ForeignKey, Integer, String, Text, TypeDecorator
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 
@@ -65,3 +65,47 @@ class Document(Base):
     extraction: Mapped[dict | None] = mapped_column(JSON, default=None)
     issues: Mapped[list | None] = mapped_column(JSON, default=None)
     processed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
+
+    # Current invoice values (Phase 4): starts as the extractor's output, then holds
+    # reviewer corrections. `extraction` keeps the original machine output unchanged.
+    fields: Mapped[dict | None] = mapped_column(JSON, default=None)
+    # Optimistic locking: incremented on every update; clients send the version they saw.
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+    events: Mapped[list["AuditEvent"]] = relationship(
+        back_populates="document", order_by="AuditEvent.id", cascade="all, delete-orphan"
+    )
+
+    __mapper_args__ = {"version_id_col": version}
+
+
+class AuditAction(enum.StrEnum):
+    UPLOADED = "uploaded"
+    PROCESSED = "processed"
+    CORRECTED = "corrected"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class AuditEvent(Base):
+    """Append-only history of what happened to a document, by whom and when."""
+
+    __tablename__ = "audit_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_utcnow)
+    # Free-text reviewer name; there is no authentication yet, so it is not verified.
+    actor: Mapped[str] = mapped_column(String(100))
+    action: Mapped[AuditAction] = mapped_column(Enum(AuditAction, native_enum=False, length=32))
+    from_status: Mapped[DocumentStatus | None] = mapped_column(
+        Enum(DocumentStatus, native_enum=False, length=32), default=None
+    )
+    to_status: Mapped[DocumentStatus | None] = mapped_column(
+        Enum(DocumentStatus, native_enum=False, length=32), default=None
+    )
+    details: Mapped[dict | None] = mapped_column(JSON, default=None)
+
+    document: Mapped[Document] = relationship(back_populates="events")

@@ -3,6 +3,20 @@
 ## [Unreleased]
 
 ### Added
+- Human review workflow (Phase 4): in-place corrections with re-validation, approve (only
+  without errors) and reject (reason required); approved/rejected documents are final.
+- Server-side status transition rules shared by web UI and API.
+- Audit history (`audit_events`): upload, processing, corrections with old/new values,
+  approval, rejection, with time and reviewer name; shown on the document page and via API.
+- Optimistic locking (document `version`) to prevent silent overwrites by concurrent reviewers.
+- Dashboard with counts per status and status filter; API `stats`, `history`, `fields`,
+  `approve`, `reject` endpoints.
+- Migration 0003 (current fields backfilled from extraction).
+- 132 automated tests.
+
+### Changed
+- Re-running extraction now requires a reviewer name in the web UI and is recorded in the history.
+- Dev server command limits reloading to `app/` and `migrations/`.
 - Extraction and validation (Phase 3): PDF text extraction (pypdf), typed invoice schema,
   rule-based extractor for German/English invoices behind a replaceable extractor interface,
   with the source line for each value.

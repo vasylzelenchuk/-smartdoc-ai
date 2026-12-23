@@ -38,6 +38,26 @@
     pre.text { white-space: pre-wrap; font-size: .8rem; max-height: 40vh; overflow: auto;
                border: 1px solid var(--border); border-radius: 6px; padding: .75rem; }
     a.back { font-size: .9rem; }
+    .stats { display: flex; gap: .6rem; flex-wrap: wrap; margin: 1.5rem 0 .5rem; }
+    .stat { border: 1px solid var(--border); border-radius: 8px; padding: .4rem .8rem;
+            text-decoration: none; color: inherit; min-width: 7rem; }
+    .stat strong { display: block; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+    .stat.active { outline: 2px solid currentColor; }
+    .stat.needs_review strong, .stat.rejected strong { color: var(--err); }
+    .stat.ready_for_review strong, .stat.approved strong { color: var(--ok); }
+    input[type=text], input[type=date], textarea { font: inherit; padding: .3rem .45rem;
+            border: 1px solid var(--border); border-radius: 5px; width: 100%; box-sizing: border-box;
+            background: transparent; color: inherit; }
+    input:disabled { border-color: transparent; opacity: 1; }
+    .invalid input { border-color: var(--err); }
+    .field-error { color: var(--err); font-size: .8rem; }
+    .actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-top: .75rem; }
+    button.primary { border-color: var(--ok); color: var(--ok); font-weight: 600; }
+    button.danger { border-color: var(--err); color: var(--err); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    label.block { display: block; font-size: .85rem; margin-top: .75rem; }
+    ol.history { padding-left: 1.2rem; font-size: .9rem; } ol.history li { margin: .4rem 0; }
+    ol.history ul { margin: .15rem 0; padding-left: 1rem; }
   </style>
 </head>
 <body>

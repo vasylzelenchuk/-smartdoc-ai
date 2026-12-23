@@ -4,7 +4,7 @@ from tests.conftest import PDF_BYTES
 def test_index_shows_empty_state(client):
     response = client.get("/")
     assert response.status_code == 200
-    assert "No documents yet" in response.text
+    assert "No documents." in response.text
 
 
 def test_upload_form_redirects_and_lists_document(client):
@@ -42,8 +42,11 @@ def test_detail_page_reprocess_and_404(client):
     from tests.test_processing import upload_sample
 
     doc_id = upload_sample(client, "invoice-ok-uk.pdf").json()["id"]
-    response = client.post(f"/documents/{doc_id}/process", follow_redirects=False)
+    response = client.post(
+        f"/documents/{doc_id}/process", data={"reviewer": "Anna"}, follow_redirects=False
+    )
     assert response.status_code == 303
+    assert response.headers["location"] == f"/documents/{doc_id}?notice=reprocessed"
     assert client.get("/documents/999").status_code == 404
 
 

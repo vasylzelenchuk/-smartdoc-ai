@@ -10,9 +10,11 @@ def columns(engine, table="documents"):
 def test_fresh_database_is_migrated_to_head(tmp_path):
     engine = make_engine(f"sqlite:///{tmp_path / 'fresh.db'}")
     run_migrations(engine)
-    assert {"extraction", "issues", "extracted_text", "processed_at"} <= columns(engine)
+    expected = {"extraction", "issues", "extracted_text", "processed_at", "fields", "version"}
+    assert expected <= columns(engine)
+    assert "actor" in columns(engine, "audit_events")
     with engine.connect() as conn:
-        assert conn.scalar(sa.text("SELECT version_num FROM alembic_version")) == "0002"
+        assert conn.scalar(sa.text("SELECT version_num FROM alembic_version")) == "0003"
 
 
 PHASE2_SCHEMA = """
@@ -41,7 +43,29 @@ def test_phase2_database_without_alembic_is_upgraded_keeping_data(tmp_path):
     run_migrations(engine)
     assert "extraction" in columns(engine)
     with engine.connect() as conn:
-        assert (
-            conn.scalar(sa.text("SELECT original_filename FROM documents WHERE id = 1")) == "a.pdf"
-        )
+        row = conn.execute(sa.text("SELECT original_filename, version FROM documents")).one()
+        assert tuple(row) == ("a.pdf", 1)
     run_migrations(engine)  # idempotent
+
+
+def test_0003_backfills_current_fields_from_extraction(tmp_path):
+    from alembic import command
+    from alembic.config import Config
+
+    engine = make_engine(f"sqlite:///{tmp_path / 'b.db'}")
+    config = Config("alembic.ini")
+    with engine.begin() as conn:
+        config.attributes["connection"] = conn
+        command.upgrade(config, "0002")
+        conn.execute(
+            sa.text(
+                "INSERT INTO documents (id, original_filename, stored_filename, content_type,"
+                " size_bytes, sha256, status, uploaded_at, extraction) VALUES (1, 'a.pdf',"
+                " 'x.pdf', 'application/pdf', 1, 'h', 'READY_FOR_REVIEW', '2026-12-23 09:00:00',"
+                " :extraction)"
+            ),
+            {"extraction": '{"method": "m", "fields": {"invoice_number": "A-1"}, "sources": {}}'},
+        )
+        command.upgrade(config, "0003")
+        fields = conn.scalar(sa.text("SELECT fields FROM documents WHERE id = 1"))
+    assert '"invoice_number": "A-1"' in fields
